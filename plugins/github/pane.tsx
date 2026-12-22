@@ -1,14 +1,17 @@
 // The GitHub pane: the repository the conversation works in, with what is open in it. Its head names the repository and
 // GitHub's own state; under it the pull requests or the issues, each with its buttons. One act runs at a time.
 
-import { announce, Button, IconButton, Link, SegmentedControl, Text } from "@earendil-works/elanor-react";
+import { announce, Button, IconButton, Link, SegmentedControl, SkeletonText, Text } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { ConversationChoice } from "@earendil-works/pi-roam/v1/sessions";
 import {
+	BoltIcon,
+	CloseSmallIcon,
 	ErrorLine,
 	type Held,
 	NotAvailable,
+	OpenInNewIcon,
 	RefreshIcon,
 	SettingsIcon,
 	useAction,
@@ -16,6 +19,7 @@ import {
 	useLinks,
 	useMessages,
 	useSheet,
+	WarningIcon,
 } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
@@ -23,6 +27,7 @@ import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useEffect, useRef, useState } from "react";
 import { type Issue, Panel, type Pull, type Repo, type SiteStatus } from "./contract.ts";
+import { type Level, MarkIcon } from "./marks.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pane.module.css";
 import { ButtonsPreference, LISTS, type List, ListPreference, ModelPreference } from "./preferences.ts";
@@ -35,6 +40,8 @@ const NOTHING = [] as const;
 const MODEL = ["model"] as const;
 const SETTINGS = "settings";
 const STATUS_MS = 60_000;
+/** How long a row that goes takes to fade. */
+const LEAVE_MS = 120;
 
 export function GithubPane({ session, conversation }: SidePartProps<undefined>) {
 	const { t } = useMessages(messages);
@@ -44,7 +51,7 @@ export function GithubPane({ session, conversation }: SidePartProps<undefined>) 
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	if (hold.kind === "unavailable") return <Text className={styles.note}>{hold.why ?? t("notHere")}</Text>;
 	if (where.kind === "unavailable") return <NotAvailable />;
-	if (where.kind === "loading" || hold.kind === "loading") return <Text className={styles.note}>{t("loading")}</Text>;
+	if (where.kind === "loading" || hold.kind === "loading") return <Waiting />;
 	if (where.chosen === null) return <Text className={styles.note}>{t("nowhere")}</Text>;
 	return (
 		<Repository
@@ -82,23 +89,11 @@ function Repository({
 	return (
 		<div className={styles.pane} data-github="">
 			<div className={styles.head}>
-				{repo === undefined ? (
-					<span className={styles.name}>{t("repository")}</span>
-				) : (
-					<Link
-						className={styles.name}
-						data-github-repo=""
-						href={repo.url || undefined}
-						rel="noreferrer"
-						target="_blank"
-					>
-						{repo.name}
-					</Link>
-				)}
-				{status === undefined ? null : <Site status={status} />}
+				{repo === undefined ? <span className={styles.name}>{t("repository")}</span> : <RepoName repo={repo} />}
 				<span className={styles.tools}>
 					<IconButton
 						aria-label={t("refresh")}
+						className={reading ? styles.reading : undefined}
 						data-github-refresh=""
 						disabled={reading}
 						focusableWhenDisabled
@@ -117,9 +112,10 @@ function Repository({
 					</IconButton>
 				</span>
 			</div>
+			{status === undefined ? null : <Site status={status} />}
 			{read === undefined ? (
 				shown.error === undefined ? (
-					<Text className={styles.note}>{t("loading")}</Text>
+					<Waiting />
 				) : null
 			) : read.kind === "none" ? (
 				<Text className={styles.note}>{t(read.why === "remote" ? "noRemote" : "noRepository")}</Text>
@@ -168,23 +164,60 @@ function useSiteStatus(panel: PanelNow, wanted: boolean): SiteStatus | undefined
 	return wanted ? status : undefined;
 }
 
-const SITE = {
-	none: ["●", "statusNone", "good"],
-	minor: ["▲", "statusMinor", "warning"],
-	major: ["✕", "statusOutage", "bad"],
-	critical: ["✕", "statusOutage", "bad"],
-	maintenance: ["◆", "statusMaintenance", "warning"],
-	unknown: ["?", "statusUnknown", "quiet"],
-} as const;
+/** What is wrong with GitHub; nothing is said while nothing is, or while githubstatus.com doesn't say. */
+const SITE: Partial<Record<SiteStatus, readonly [words: "statusMinor" | "statusOutage" | "statusMaintenance", Level]>> =
+	{
+		minor: ["statusMinor", "warning"],
+		major: ["statusOutage", "bad"],
+		critical: ["statusOutage", "bad"],
+		maintenance: ["statusMaintenance", "warning"],
+	};
 
 function Site({ status }: { readonly status: SiteStatus }) {
 	const { t } = useMessages(messages);
-	const [mark, words, level] = SITE[status];
+	const trouble = SITE[status];
+	if (trouble === undefined) return null;
+	const [words, level] = trouble;
 	return (
-		<span className={styles.site} data-github-site={status} data-level={level} title={t(words)}>
-			<span aria-hidden>{mark}</span>
-			<span className={styles.siteWords}>{t(words)}</span>
-		</span>
+		<Link
+			className={styles.site}
+			data-github-site={status}
+			data-level={level}
+			href="https://www.githubstatus.com"
+			rel="noreferrer"
+			target="_blank"
+		>
+			<WarningIcon aria-hidden />
+			{t(words)}
+		</Link>
+	);
+}
+
+/** The repository's name, its owner quieter: the part that says which one this is stands out. */
+function RepoName({ repo: { name, url } }: { readonly repo: Repo }) {
+	const cut = name.lastIndexOf("/") + 1;
+	return (
+		<Link className={styles.name} data-github-repo="" href={url || undefined} rel="noreferrer" target="_blank">
+			{cut === 0 ? null : <span className={styles.owner}>{name.slice(0, cut)}</span>}
+			<span className={styles.repo}>{name.slice(cut)}</span>
+			{url === "" ? null : <OpenInNewIcon aria-hidden className={styles.out} />}
+		</Link>
+	);
+}
+
+/** Rows to come, in the shape they will have. */
+function Waiting() {
+	const { t } = useMessages(messages);
+	return (
+		<div className={styles.waiting} data-github-waiting="">
+			<output className={styles.unseen}>{t("loading")}</output>
+			{["a", "b", "c"].map((row) => (
+				<div aria-hidden className={styles.waitingRow} key={row}>
+					<span />
+					<SkeletonText lines={3} />
+				</div>
+			))}
+		</div>
 	);
 }
 
@@ -237,7 +270,14 @@ function Lists({
 	const labelOf = (action: Action) => buttons[action].label.trim() || DEFAULT_LABELS[action];
 	// In the list's order, and only what is still open.
 	const picked = repo.issues.map(({ number }) => number).filter((number) => checked?.has(number));
+	const allPicked = picked.length === repo.issues.length;
 
+	const listButton = (of: List) => bar.current?.querySelector<HTMLElement>(`[data-github-list="${of}"]`);
+	/** Clears the outcome, whose button goes with it: the focus moves to the lists' control. */
+	const dismiss = () => {
+		listButton(list)?.focus();
+		setSaid(undefined);
+	};
 	/** Ends the picking. A focus in its bar, which goes, moves to the button that opened it. */
 	const stopPicking = () => {
 		if (pickBar.current?.contains(document.activeElement))
@@ -272,7 +312,7 @@ function Lists({
 	};
 	/** Takes a row out, moving a focus that would go with it (in the row or its question) to the row beside it. */
 	const take = (from: List, number: number) => {
-		const gone = rows.current?.querySelector(`[data-github-item="${number}"]`);
+		const gone = rows.current?.querySelector<HTMLElement>(`[data-github-item="${number}"]`);
 		const { activeElement, body } = document;
 		const goes =
 			activeElement === null ||
@@ -283,9 +323,14 @@ function Lists({
 			const beside = (gone.nextElementSibling ?? gone.previousElementSibling)?.querySelector<HTMLElement>(
 				"[data-github-merge], [data-github-close]",
 			);
-			(beside ?? bar.current?.querySelector<HTMLElement>(`[data-github-list="${from}"]`))?.focus();
+			(beside ?? listButton(from))?.focus();
 		}
-		remove(from, number);
+		// It fades out before it goes, unless the person wants no motion.
+		if (gone && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			gone.inert = true;
+			gone.animate({ opacity: [1, 0] }, { duration: LEAVE_MS, easing: "ease-in", fill: "forwards" });
+			setTimeout(() => remove(from, number), LEAVE_MS);
+		} else remove(from, number);
 	};
 	const row = { busy: acting.pending, panel, at, onSaid: say, refresh, remove: take };
 	const isStarting = (number: number) => acting.pending && starting === number;
@@ -303,17 +348,20 @@ function Lists({
 					value={[list]}
 				>
 					{LISTS.map((each) => (
-						<SegmentedControl.Item data-github-list={each} key={each} value={each}>
-							{t(each === "issues" ? "issues" : github ? "pulls" : "mergeRequests")} {repo[each].length}
+						<SegmentedControl.Item className={styles.choice} data-github-list={each} key={each} value={each}>
+							{t(each === "issues" ? "issues" : github ? "pulls" : "mergeRequests")}{" "}
+							<span className={styles.count}>{repo[each].length}</span>
 						</SegmentedControl.Item>
 					))}
 				</SegmentedControl.Root>
 				{list === "issues" && github && repo.issues.length > 0 ? (
 					<Button
 						aria-pressed={picking}
+						className={`${styles.button} ${styles.autopilot}`}
 						data-github-autopilot=""
 						density="compact"
 						hierarchy="tertiary"
+						iconStart={<BoltIcon />}
 						onClick={() => setChecked(picking ? undefined : new Set())}
 					>
 						{labelOf("autopilot")}
@@ -321,23 +369,41 @@ function Lists({
 				) : null}
 			</div>
 			{picking ? (
-				<div className={styles.picking} ref={pickBar}>
-					<Text className={styles.note}>{t("autopilotPick")}</Text>
+				<div className={`${styles.strip} ${styles.picking}`} ref={pickBar}>
+					<span>{picked.length === 0 ? t("autopilotPick") : t("picked", picked.length, repo.issues.length)}</span>
 					<Button
-						data-github-start=""
+						className={styles.button}
+						data-github-all=""
 						density="compact"
-						disabled={picked.length === 0}
-						onClick={() => void start("autopilot", picked)}
-						pending={acting.pending}
+						hierarchy="tertiary"
+						onClick={() => setChecked(new Set(allPicked ? [] : repo.issues.map(({ number }) => number)))}
 					>
-						{picked.length === 0 ? t("start") : t("startCount", picked.length)}
+						{t(allPicked ? "none" : "all")}
 					</Button>
-					<Button data-github-cancel="" density="compact" hierarchy="tertiary" onClick={stopPicking}>
-						{t("cancel")}
-					</Button>
+					<span className={styles.pickEnd}>
+						<Button
+							className={`${styles.button} ${styles.quiet}`}
+							data-github-cancel=""
+							density="compact"
+							hierarchy="tertiary"
+							onClick={stopPicking}
+						>
+							{t("cancel")}
+						</Button>
+						<Button
+							className={styles.button}
+							data-github-start=""
+							density="compact"
+							disabled={picked.length === 0}
+							onClick={() => void start("autopilot", picked)}
+							pending={acting.pending}
+						>
+							{picked.length === 0 ? t("start") : t("startCount", picked.length)}
+						</Button>
+					</span>
 				</div>
 			) : null}
-			<SaidLine said={acting.pending ? { text: t("working") } : said} />
+			<SaidLine onDismiss={dismiss} said={said} working={acting.pending} />
 			<ErrorLine text={acting.error ?? choosing.error} />
 			<ErrorLine text={listError === "" ? undefined : listError} />
 			{items.length === 0 && listError === "" ? (
@@ -385,19 +451,39 @@ function Lists({
 	);
 }
 
-function SaidLine({ said }: { readonly said: Said | undefined }) {
+/** What the last act did, until it is dismissed or the next one starts; while one is out, that it is. */
+function SaidLine({
+	said,
+	working,
+	onDismiss,
+}: {
+	readonly said: Said | undefined;
+	readonly working: boolean;
+	readonly onDismiss: () => void;
+}) {
+	const { t } = useMessages(messages);
 	const links = useLinks();
-	const session = said?.session;
+	const session = working ? undefined : said?.session;
+	const empty = !working && said === undefined;
+	const level: Level = working ? "quiet" : said?.failed ? "warning" : "good";
 	return (
-		<output className={styles.said} data-github-said="" data-level={said?.failed ? "warning" : "good"}>
-			{said?.text}
-			{session === undefined ? null : (
-				<SessionLink
-					href={links.href({ kind: "workspace", workspace: session })}
-					open={() => links.open({ kind: "workspace", workspace: session })}
-				/>
+		<div className={`${styles.strip} ${styles.said}`} data-empty={empty ? "" : undefined} data-level={level}>
+			{empty ? null : <MarkIcon mark={working ? "pending" : said?.failed ? "trouble" : "pass"} />}
+			<output data-github-said="">
+				{working ? t("working") : said?.text}
+				{session === undefined ? null : (
+					<SessionLink
+						href={links.href({ kind: "workspace", workspace: session })}
+						open={() => links.open({ kind: "workspace", workspace: session })}
+					/>
+				)}
+			</output>
+			{empty || working ? null : (
+				<IconButton aria-label={t("dismiss")} data-github-dismiss="" onClick={onDismiss} title={t("dismiss")}>
+					<CloseSmallIcon />
+				</IconButton>
 			)}
-		</output>
+		</div>
 	);
 }
 

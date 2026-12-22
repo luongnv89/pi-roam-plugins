@@ -1,3 +1,17 @@
+## [0.2.0]
+
+### Added
+
+- A mark at the start of each row says how it stands: checks passed, running or failed, a draft, open.
+- While you choose issues for Auto-pilot, a press anywhere on a row checks it, and **All** checks every one.
+- The outcome of the last act can be dismissed, and placeholder rows stand in while the first read is out.
+
+### Changed
+
+- A new look: the repository's name leads, buttons stand at the end of each row and say one word, and only a pull
+  request with its checks passed, approved or in need of no review, has a filled Merge.
+- GitHub's own state shows only when something is wrong, and opens githubstatus.com.
+
 ## [0.1.0]
 
 - The open pull requests and issues of a session's repository, from GitHub or GitLab, in a side view.
