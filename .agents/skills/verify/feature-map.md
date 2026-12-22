@@ -65,6 +65,15 @@ A skipped test makes its rows UNVERIFIED.
 | F34 | Without mcc | mcc not installed | read the test | `✔ leaves the sidebar as it is without mcc` | no | plugins/mcc/sidebar.tsx |
 | F35 | On a phone | 390 px wide | look at `mcc-phone.png` | the lines inside the screen, nothing cut | no | plugins/mcc/usage.module.css |
 
+## Themes
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F40 | Pick a theme | Your settings → Themes | read the test; look at `themes-gallery.png` and `themes-light.png` | `✔ picks a theme, makes one from it, keeps it, and deletes it`; the whole page in the theme with the check, every card readable | no | plugins/themes/gallery.tsx, plugins/themes/test/browser.test.ts |
+| F41 | Customize a copy | a card's Customize | look at `themes-editor.png` and `themes-editor-phone.png` | the test of F40; the page behind in the edited colours, nothing cut on the phone | no | plugins/themes/editor.tsx, plugins/themes/draft.ts |
+| F42 | Switch from the command menu | Cmd+K → Color theme… | look at `themes-menu.png` | the test of F40; every theme listed, the one shown checked | no | plugins/themes/command.tsx |
+| F43 | Built-in themes are readable | none | read the test | `✔ keeps every built-in theme readable` | no | plugins/themes/test/themes.test.ts |
+
 ## Adding a plugin
 
 Give it a section of its own with the next free IDs, each row graded by a test under its `test/` folder, and by a

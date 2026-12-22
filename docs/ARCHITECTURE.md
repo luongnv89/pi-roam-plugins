@@ -54,3 +54,12 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 - **The device's load** (`load.ts`, `system.ts`) and Claude Code's state (`status.ts`) are shared readings too.
 - **On the page**: `sidebar.tsx` is a group of the coding rail, `pane.tsx` a side view of a session; both draw `table.tsx`
   and `device.tsx`. A session's view tells the sidebar which conversation is on the page, for the ► mark.
+
+## Themes
+
+- **The themes** (`palettes.ts`): 21 colours each. `css.ts` sets them on Pi Roam's colour tokens; nothing else is restyled.
+- **What is kept** (`preference.ts`): per person, a dark theme, a light theme and the themes they made.
+- **On the page** (`painter.tsx`): one stylesheet of its own follows the preference, and a theme being edited is drawn over
+  it. `remembered.ts` draws the last one before the page's first paint, from a copy in the browser.
+- **Picking**: the settings' section (`gallery.tsx`, `editor.tsx`) and the command menu (`command.tsx`). Picking a theme of
+  the other mode also sets Pi's own Theme preference.
