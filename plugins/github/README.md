@@ -5,6 +5,8 @@ Resolve an issue or review a pull request with a new session, merge a pull reque
 
 ![The issues of a repository beside a conversation](images/issues.png)
 
+On a phone it is a tab of the session ([picture](images/phone.png)).
+
 It is [rex-extensions' GitHub panel](https://github.com/luongnv89/rex-extensions/tree/main/github) for Pi Roam.
 
 ## Needs

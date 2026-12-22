@@ -5,6 +5,8 @@ sidebar, and in full in a panel under the conversation.
 
 ![The accounts in the sidebar and in the panel](images/panel.png)
 
+On a phone the panel is a tab of the session ([picture](images/phone.png)).
+
 It is [rex-extensions' mcc panel](https://github.com/luongnv89/rex-extensions/tree/main/mcc) for Pi Roam.
 
 ## Needs
