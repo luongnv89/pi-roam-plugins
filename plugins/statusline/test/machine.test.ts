@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import os from "node:os";
 import { it, type TestContext } from "node:test";
-import { systemLoad } from "../machine.ts";
+import { hostName, systemLoad } from "../machine.ts";
 
 /** Fakes the device: `busy` and `idle` are what every processor has counted so far; its memory is 75% used. */
 function device(t: TestContext) {
@@ -70,4 +70,12 @@ it("leaves the cpu out where the processors count nothing", async (t) => {
 	const load = systemLoad()();
 	t.mock.timers.tick(500);
 	assert.deepEqual(await load, { memory: 75 });
+});
+
+it("says a host name without macOS's .local", () => {
+	assert.deepEqual(["Mac-mini.local", "build-box", "ci.local.example"].map(hostName), [
+		"Mac-mini",
+		"build-box",
+		"ci.local.example",
+	]);
 });

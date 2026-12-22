@@ -1,4 +1,4 @@
-// This device's load.
+// This device's load and name.
 import os from "node:os";
 import type { SystemLoad } from "./contract.ts";
 
@@ -12,6 +12,11 @@ function cpuTimes(): CpuTimes {
 		total += times.user + times.nice + times.sys + times.idle + times.irq;
 	}
 	return { at: Date.now(), idle, total };
+}
+
+/** A host name as people say it: without the `.local` macOS adds. */
+export function hostName(name: string): string {
+	return name.replace(/\.local$/i, "");
 }
 
 /** The busy share between two samples, in percent. */

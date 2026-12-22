@@ -2,7 +2,7 @@
 // asked for: PI_ROAM_BROWSER_TESTS=1 with CHROMIUM_BIN) the line drawn in the coding app, wide, narrow and turned off.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -32,9 +32,11 @@ import {
 	type TestServer,
 	testModelProvider,
 	testServer,
+	thingsStore,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Status } from "../contract.ts";
+import { hostName } from "../machine.ts";
 import { ShownPreference } from "../preference.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -113,6 +115,28 @@ it("answers the load to who may use the machine, nothing to a stranger", async (
 	);
 });
 
+it("answers the host name to who may use the machine only", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	const asked = async (who: PagePerson) =>
+		(await t!.client(who, context)).root(async (ctx) => {
+			const status = await ctx.get(Status, { session });
+			return { hostname: await status.hostname({ machine }, ctx), load: await status.system({ machine }, ctx) };
+		}, context);
+	assert.equal((await asked(owner)).hostname, hostName(hostname()));
+	// Present in the session, but only Editors use its machine.
+	const viewer = await person(t, { name: "Cy", in: [session], role: "viewer" }, context);
+	assert.deepEqual(await asked(viewer), { hostname: null, load: null });
+	const stranger = await person(t, { name: "Bo" }, context);
+	await assert.rejects(
+		(await t.client(stranger, context)).root(async (ctx) => {
+			const status = await ctx.get(Status, { session });
+			await status.hostname({ machine }, ctx);
+		}, context),
+	);
+});
+
 it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
 	const { browser, server } = page;
@@ -156,6 +180,36 @@ it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 	await browser.screenshot(join(process.env.SHOTS ?? root, "phone.png"));
 });
 
+it("says the machine, project and folder a session works in", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const { machine, path } = await startSession(server, page.as);
+	await page.open(path);
+	const part = (name: string) => `document.querySelector('[data-statusline-where-part="${name}"]')`;
+	await browser.wait(`${part("machine")}?.textContent === ${JSON.stringify(hostName(hostname()))}`);
+	await browser.wait(`${part("project")}?.textContent === "Work"`);
+	await browser.wait(`${part("folder")}?.textContent.endsWith("my-project")`);
+	assert.equal(await browser.evaluate(`${part("folder")}.title`), `Folder: ${folder}`);
+	// Assistive technology reads each part once, by what it is and its uncut value.
+	const spoken = (name: string) => browser.evaluate(`${part(name)}.matches("[role=img]") && ${part(name)}.ariaLabel`);
+	assert.equal(await spoken("machine"), `Machine: ${hostName(hostname())}`);
+	assert.equal(await spoken("project"), "Project: Work");
+	assert.equal(await spoken("folder"), `Folder: ${folder}`);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "where-wide.png"));
+	await browser.size({ width: 390, height: 844, phone: true });
+	// A path too long for a phone is cut in its own box, the project whole, the line inside the screen.
+	await browser.wait(`(() => {
+		const box = document.querySelector("[data-statusline-where]").getBoundingClientRect();
+		const project = ${part("project")}.firstElementChild;
+		const last = ${part("folder")}.getBoundingClientRect();
+		return box.left >= 0 && last.right <= innerWidth && last.width > 40 && project.scrollWidth <= project.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+	})()`);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "where-phone.png"));
+	// A device people gave a name shows it, not its host name.
+	await (await thingsStore(server.host, context)).rename({ thing: machine, name: "Desk" }, context);
+	await browser.wait(`${part("machine")}?.textContent === "Desk"`);
+});
+
 it("shows the speed after an answer, and nothing once turned off", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
 	const { browser, server } = page;
@@ -172,7 +226,7 @@ it("shows the speed after an answer, and nothing once turned off", { skip: BROWS
 			await mine.set({ version: 1, value }, ctx);
 		}, context);
 	await set("off");
-	await browser.wait(`document.querySelector("[data-statusline]") === null`);
+	await browser.wait(`document.querySelector("[data-statusline], [data-statusline-where]") === null`);
 	assert.equal(await browser.evaluate(`document.querySelector("[data-composer-figures]") !== null`), true);
 	await set("on");
 	await browser.wait(`document.querySelector("[data-statusline]")`);
