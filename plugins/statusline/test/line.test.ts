@@ -17,6 +17,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
 import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -34,6 +35,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Status } from "../contract.ts";
+import { ShownPreference } from "../preference.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -58,10 +60,11 @@ afterEach(async () => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** A session of `owner`'s in a project working in `folder`; its id and this device's. */
+/** A session of `owner`'s in a project working in `folder`, its model saying `answer`; its id and this device's. */
 async function startSession(
 	on: TestServer,
 	owner: PagePerson,
+	answer = "Hello.",
 ): Promise<{ session: SessionId; machine: MachineId; path: string }> {
 	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => on.host.root(fn, context);
 	const by = { kind: "person", person: owner.person } as const;
@@ -71,7 +74,7 @@ async function startSession(
 		return (await makeWorkspace(things, Project, { workspace: pi, name: "Work", input: { folder }, by }, ctx))
 			.workspace;
 	});
-	const provider = await testModelProvider(on, { workspace: project, by: owner, script: ["Hello."] }, context);
+	const provider = await testModelProvider(on, { workspace: project, by: owner, script: [answer] }, context);
 	const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
 	return asServer(async (ctx) => {
 		const things = await ctx.get(Things, {});
@@ -151,4 +154,26 @@ it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 		`document.querySelector("[data-statusline]").getBoundingClientRect().top >= document.querySelector("[data-composer-figures]").getBoundingClientRect().bottom - 4`,
 	);
 	await browser.screenshot(join(process.env.SHOTS ?? root, "phone.png"));
+});
+
+it("shows the speed after an answer, and nothing once turned off", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	// Long enough to take the test model some milliseconds: an answer of none has no speed.
+	const { path } = await startSession(server, page.as, "word ".repeat(2_000));
+	await page.open(path);
+	await browser.wait(`document.querySelector("[data-statusline-figure=speed]")`);
+	await browser.type("[data-composer-field] [contenteditable], [data-composer-field] textarea", "Hi");
+	await browser.enter();
+	await browser.wait(`/^\\d[\\d.]* tps$/.test(document.querySelector("[data-statusline-figure=speed]")?.textContent)`);
+	const set = async (value: "on" | "off") =>
+		(await server.client(page!.as, context)).root(async (ctx) => {
+			const mine = await ctx.get(MyPreferences, { key: ShownPreference.name });
+			await mine.set({ version: 1, value }, ctx);
+		}, context);
+	await set("off");
+	await browser.wait(`document.querySelector("[data-statusline]") === null`);
+	assert.equal(await browser.evaluate(`document.querySelector("[data-composer-figures]") !== null`), true);
+	await set("on");
+	await browser.wait(`document.querySelector("[data-statusline]")`);
 });
