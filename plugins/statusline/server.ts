@@ -1,12 +1,13 @@
-// `Status { session }` on the server: for people present in the session. The load is read only for a caller who may use
+// `Status { session }` on the server: for people present in the session. The load and host name are read only for a caller who may use
 // the machine there (the machine rule's Use), checked at every call.
-import { type Admission, allow, defineFacet, deny } from "@earendil-works/pi-roam/v1";
-import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import os from "node:os";
+import { type Admission, allow, type Context, defineFacet, deny } from "@earendil-works/pi-roam/v1";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { callerKey, callerOfPrincipal, givesTo, Things } from "@earendil-works/pi-roam/v1/server";
 import { machineAccess, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { Preferences } from "@earendil-works/pi-roam/v1/server/preferences";
 import { Status } from "./contract.ts";
-import { systemLoad } from "./machine.ts";
+import { hostName, systemLoad } from "./machine.ts";
 import { ShownPreference } from "./preference.ts";
 
 const PRESENT: Admission<Record<string, never>> = allow({});
@@ -21,17 +22,19 @@ export default defineFacet((host, self) => {
 		({ session }, principal, _admitted, own) => {
 			const caller = callerOfPrincipal(principal);
 			const things = own.get(Things, {});
+			/** Whether `machine` is the device Pi runs on (another's is not this process's to read) and the caller's to use. */
+			const readable = async (machine: MachineId, ctx: Context) => {
+				const given = await machineAnswer(things, session, machine, caller, ctx);
+				if (machineAccess(caller, given) !== "use") return false;
+				const answer = await things.answerOf(
+					{ workspace: session, thing: machine, callerKey: callerKey({ kind: "server" }) },
+					ctx,
+				);
+				return answer?.kind === ThisDevice.name;
+			};
 			return {
-				system: async ({ machine }, ctx) => {
-					const given = await machineAnswer(things, session, machine, caller, ctx);
-					if (machineAccess(caller, given) !== "use") return null;
-					// Only the device Pi runs on: another machine's load is not this process's to read.
-					const answer = await things.answerOf(
-						{ workspace: session, thing: machine, callerKey: callerKey({ kind: "server" }) },
-						ctx,
-					);
-					return answer?.kind === ThisDevice.name ? load() : null;
-				},
+				system: async ({ machine }, ctx) => ((await readable(machine, ctx)) ? load() : null),
+				hostname: async ({ machine }, ctx) => ((await readable(machine, ctx)) ? hostName(os.hostname()) : null),
 			};
 		},
 		{

@@ -2,7 +2,7 @@
 // asked for: PI_ROAM_BROWSER_TESTS=1 with CHROMIUM_BIN) the line drawn in the coding app, wide, narrow and turned off.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -35,6 +35,7 @@ import {
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Status } from "../contract.ts";
+import { hostName } from "../machine.ts";
 import { ShownPreference } from "../preference.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -95,7 +96,7 @@ async function startSession(
 	});
 }
 
-it("answers the load to who may use the machine, nothing to a stranger", async () => {
+it("answers the load and host name to who may use the machine, nothing to a stranger", async () => {
 	t = await testServer({ plugins }, context);
 	const owner = await machineOwner(t, context);
 	const { session, machine } = await startSession(t, owner);
@@ -103,6 +104,7 @@ it("answers the load to who may use the machine, nothing to a stranger", async (
 		const status = await ctx.get(Status, { session });
 		const load = await status.system({ machine }, ctx);
 		assert.ok(load !== null && load.memory > 0 && load.memory <= 100 && load.cpu !== undefined);
+		assert.equal(await status.hostname({ machine }, ctx), hostName(hostname()));
 	}, context);
 	const stranger = await person(t, { name: "Bo" }, context);
 	await assert.rejects(
@@ -156,6 +158,28 @@ it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 	await browser.screenshot(join(process.env.SHOTS ?? root, "phone.png"));
 });
 
+it("says the machine, project and folder a session works in", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const { path } = await startSession(server, page.as);
+	await page.open(path);
+	const part = (name: string) => `document.querySelector('[data-statusline-where-part="${name}"]')`;
+	await browser.wait(`${part("machine")}?.textContent === ${JSON.stringify(hostName(hostname()))}`);
+	await browser.wait(`${part("project")}?.textContent === "Work"`);
+	await browser.wait(`${part("folder")}?.textContent.endsWith("my-project")`);
+	assert.equal(await browser.evaluate(`${part("folder")}.title`), `Folder: ${folder}`);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "where-wide.png"));
+	await browser.size({ width: 390, height: 844, phone: true });
+	// A path too long for a phone is cut in its own box, the project whole, the line inside the screen.
+	await browser.wait(`(() => {
+		const box = document.querySelector("[data-statusline-where]").getBoundingClientRect();
+		const project = ${part("project")}.firstElementChild;
+		const last = ${part("folder")}.getBoundingClientRect();
+		return box.left >= 0 && last.right <= innerWidth && last.width > 40 && project.scrollWidth <= project.clientWidth && document.documentElement.scrollWidth <= innerWidth;
+	})()`);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "where-phone.png"));
+});
+
 it("shows the speed after an answer, and nothing once turned off", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
 	const { browser, server } = page;
@@ -172,7 +196,7 @@ it("shows the speed after an answer, and nothing once turned off", { skip: BROWS
 			await mine.set({ version: 1, value }, ctx);
 		}, context);
 	await set("off");
-	await browser.wait(`document.querySelector("[data-statusline]") === null`);
+	await browser.wait(`document.querySelector("[data-statusline], [data-statusline-where]") === null`);
 	assert.equal(await browser.evaluate(`document.querySelector("[data-composer-figures]") !== null`), true);
 	await set("on");
 	await browser.wait(`document.querySelector("[data-statusline]")`);

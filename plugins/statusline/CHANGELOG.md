@@ -1,3 +1,9 @@
+## [0.2.0]
+
+### Added
+
+- Where the session works, on a line under the message box: the machine, the project and the folder.
+
 ## [0.1.0]
 
 ### Added
