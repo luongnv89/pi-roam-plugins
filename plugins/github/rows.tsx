@@ -1,5 +1,6 @@
-// A pull request's and an issue's row: its title (a link to its page), the start of its description, how it stands, and
-// its buttons. Merge and Close ask before they act.
+// A pull request's and an issue's row: a mark for how it stands, its title (a link to its page), the start of its
+// description, and its buttons. Merge and Close ask before they act. A button shows its word alone, as each row has its
+// own; its number is in its name for who hears it. Only a pull request ready to merge has a filled one.
 
 import { Button, Checkbox, Chip, Link } from "@earendil-works/elanor-react";
 import { epochOf } from "@earendil-works/pi-roam/v1";
@@ -9,6 +10,7 @@ import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { TimeAgo } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ReactNode } from "react";
 import type { Issue, Panel, Pull, Repo } from "./contract.ts";
+import { type Mark, MarkIcon } from "./marks.tsx";
 import { messages } from "./messages.ts";
 import styles from "./pane.module.css";
 import type { Said } from "./pane.tsx";
@@ -35,7 +37,14 @@ const METHODS = {
 } as const;
 
 const REVIEWS = { approved: "positive", changes: "negative", review: "neutral" } as const;
-const CHECKS = { pass: ["✓", "good"], pending: ["●", "warning"], fail: ["✕", "bad"] } as const;
+
+/** Its checks passed, and approved where the repository asks for a review: nothing is left but to merge it. */
+const isReady = ({ draft, review, checks }: Pull) =>
+	!draft && (review === "approved" || review === "none") && checks === "pass";
+
+/** How its checks stand; without any, whether it is still a draft. */
+const markOf = ({ checks, draft }: Pull): Exclude<Mark, "trouble"> =>
+	checks !== "none" ? checks : draft ? "draft" : "open";
 
 export function PullRow({
 	pull,
@@ -57,22 +66,26 @@ export function PullRow({
 }) {
 	const { t } = useMessages(messages);
 	const [after] = usePreference(AfterMergePreference);
-	const { number, ref, head, review, checks } = pull;
+	const { number, ref, head, review } = pull;
+	const ready = isReady(pull);
+	const mark = markOf(pull);
 	return (
 		<Row
 			acts={
 				<>
 					{onReview === undefined ? null : (
 						<Button
+							aria-label={t("act", reviewLabel, ref)}
+							className={styles.button}
 							data-github-review={number}
 							density="compact"
 							disabled={busy}
 							focusableWhenDisabled
-							hierarchy="secondary"
+							hierarchy={ready ? "tertiary" : "secondary"}
 							onClick={onReview}
 							pending={starting}
 						>
-							{t("act", reviewLabel, ref)}
+							{reviewLabel}
 						</Button>
 					)}
 					<ConfirmPopover
@@ -96,28 +109,26 @@ export function PullRow({
 						title={t("mergeTitle", ref)}
 						trigger={
 							<Button
+								aria-label={t("act", t("merge"), ref)}
+								className={ready ? styles.button : `${styles.button} ${styles.quiet}`}
 								data-github-merge={number}
 								density="compact"
 								disabled={busy}
 								focusableWhenDisabled
-								hierarchy="secondary"
+								hierarchy={ready ? "primary" : "tertiary"}
 							>
-								{t("act", t("merge"), ref)}
+								{t("merge")}
 							</Button>
 						}
 					/>
 				</>
 			}
+			branch={pull.branch}
 			item={pull}
+			lead={<MarkIcon label={t(mark)} mark={mark} />}
 		>
-			<span className={styles.branch}>{pull.branch}</span>
 			{pull.draft ? <State>{t("draft")}</State> : null}
 			{review === "none" ? null : <State semantic={REVIEWS[review]}>{t(review)}</State>}
-			{checks === "none" ? null : (
-				<span aria-label={t(checks)} data-level={CHECKS[checks][1]} role="img" title={t(checks)}>
-					{CHECKS[checks][0]}
-				</span>
-			)}
 		</Row>
 	);
 }
@@ -147,19 +158,6 @@ export function IssueRow({
 			acts={
 				check === undefined ? (
 					<>
-						{onResolve === undefined ? null : (
-							<Button
-								data-github-resolve={number}
-								density="compact"
-								disabled={busy}
-								focusableWhenDisabled
-								hierarchy="secondary"
-								onClick={onResolve}
-								pending={starting}
-							>
-								{t("act", resolveLabel, ref)}
-							</Button>
-						)}
 						<ConfirmPopover
 							act={t("close")}
 							data={{ "data-github-confirm": "close" }}
@@ -172,24 +170,45 @@ export function IssueRow({
 							title={t("closeTitle", ref)}
 							trigger={
 								<Button
+									aria-label={t("act", t("close"), ref)}
+									className={`${styles.button} ${styles.quiet}`}
 									data-github-close={number}
 									density="compact"
 									disabled={busy}
 									focusableWhenDisabled
-									hierarchy="secondary"
+									hierarchy="tertiary"
 								>
-									{t("act", t("close"), ref)}
+									{t("close")}
 								</Button>
 							}
 						/>
+						{onResolve === undefined ? null : (
+							<Button
+								aria-label={t("act", resolveLabel, ref)}
+								className={styles.button}
+								data-github-resolve={number}
+								density="compact"
+								disabled={busy}
+								focusableWhenDisabled
+								hierarchy="secondary"
+								onClick={onResolve}
+								pending={starting}
+							>
+								{resolveLabel}
+							</Button>
+						)}
 					</>
 				) : null
 			}
-			before={
-				check === undefined ? null : (
+			item={issue}
+			lead={
+				check === undefined ? (
+					<MarkIcon label={t("open")} mark="open" />
+				) : (
 					<Checkbox.Root
 						aria-label={t("check", ref)}
 						checked={check.on}
+						className={styles.check}
 						data-github-check={number}
 						onCheckedChange={(on) => check.set(on)}
 					>
@@ -197,17 +216,17 @@ export function IssueRow({
 					</Checkbox.Root>
 				)
 			}
-			item={issue}
+			picked={check?.on}
 		>
 			{issue.labels.slice(0, 3).map(({ name, color }) => (
-				<span className={styles.label} key={name}>
+				<Chip.Root className={styles.chip} density="compact" key={name} variant="soft">
 					<span
 						aria-hidden
 						className={styles.dot}
 						style={color === "" ? undefined : { backgroundColor: `#${color}` }}
 					/>
-					{name}
-				</span>
+					<Chip.Label>{name}</Chip.Label>
+				</Chip.Root>
 			))}
 		</Row>
 	);
@@ -215,20 +234,26 @@ export function IssueRow({
 
 function Row({
 	item,
-	before,
+	lead,
+	branch,
+	picked = false,
 	children,
 	acts,
 }: {
 	readonly item: Pull | Issue;
-	readonly before?: ReactNode;
+	/** Its mark, or its checkbox. */
+	readonly lead: ReactNode;
+	readonly branch?: string;
+	readonly picked?: boolean | undefined;
+	/** Its chips. */
 	readonly children: ReactNode;
 	readonly acts: ReactNode;
 }) {
 	const { ref, title, body, author, updatedAt, url } = item;
 	const at = Date.parse(updatedAt);
 	return (
-		<li className={styles.row} data-github-item={item.number}>
-			{before}
+		<li className={styles.row} data-github-item={item.number} data-picked={picked ? "" : undefined}>
+			{lead}
 			<div className={styles.words}>
 				<Link className={styles.title} href={url || undefined} rel="noreferrer" target="_blank" variant="inherit">
 					{title}
@@ -237,10 +262,13 @@ function Row({
 				<div className={styles.meta}>
 					<span>{ref}</span>
 					{author === "" ? null : <span>{author}</span>}
-					{children}
+					{branch === undefined ? null : <span className={styles.branch}>{branch}</span>}
 					{Number.isNaN(at) ? null : <TimeAgo at={epochOf(at)} />}
 				</div>
-				{acts === null ? null : <div className={styles.acts}>{acts}</div>}
+				<div className={styles.foot}>
+					{children}
+					{acts === null ? null : <div className={styles.acts}>{acts}</div>}
+				</div>
 			</div>
 		</li>
 	);
@@ -254,7 +282,7 @@ function State({
 	readonly children: ReactNode;
 }) {
 	return (
-		<Chip.Root density="compact" semantic={semantic} variant="soft">
+		<Chip.Root className={styles.chip} density="compact" semantic={semantic} variant="soft">
 			<Chip.Label>{children}</Chip.Label>
 		</Chip.Root>
 	);

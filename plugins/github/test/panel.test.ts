@@ -544,3 +544,170 @@ it(
 		assert.deepEqual(browser.errors, []);
 	},
 );
+
+it("says how each pull request stands, and asks only for what is ready", { skip: BROWSER_SKIP }, async () => {
+	const checks = (conclusion: string) => [
+		conclusion === "" ? { status: "IN_PROGRESS" } : { status: "COMPLETED", conclusion },
+	];
+	const more = (number: number, title: string, with_: object) => ({ ...pull, number, title, ...with_ });
+	say("repo", {
+		nameWithOwner: "acme-of-a-very-long-name-indeed/application",
+		url: "https://github.com/acme/app",
+		squashMergeAllowed: true,
+		deleteBranchOnMerge: false,
+		defaultBranchRef: { name: "main" },
+	});
+	say("pulls", [
+		pull,
+		more(33, "Read the theme before the first paint", {
+			headRefName: "theme-first",
+			reviewDecision: "REVIEW_REQUIRED",
+			statusCheckRollup: checks(""),
+		}),
+		more(31, "Search accents and ligatures, in every list of the page and in the ones that open over it", {
+			headRefName: "a-branch-whose-name-is-far-longer-than-the-pane-it-is-shown-in-will-ever-be-wide",
+			reviewDecision: "CHANGES_REQUESTED",
+			statusCheckRollup: checks("FAILURE"),
+		}),
+		more(29, "Try a shorter sidebar", { isDraft: true, reviewDecision: "", statusCheckRollup: [] }),
+		more(28, "Name the default branch", { body: "", reviewDecision: "APPROVED", statusCheckRollup: [] }),
+		more(27, "Merge without a review where none is asked for", { reviewDecision: "" }),
+	]);
+	say("issues", [
+		{
+			...issue(12, "The second window forgets its theme"),
+			labels: [
+				{ name: "bug", color: "d73a4a" },
+				{ name: "good first issue", color: "7057ff" },
+			],
+		},
+		issue(9, "Search misses accents"),
+		{ ...issue(7, "Say how long a run took"), labels: [] },
+	]);
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
+	const { path: at } = await startSession(server, page.as);
+	await page.open(`${at}?app=pi.coding.app`);
+	await browser.wait(there("[data-coding-add]"));
+	writeFileSync(join(bin, "hold-gh"), "");
+	await browser.click("[data-coding-add]");
+	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.wait(there("[data-github-waiting]"));
+	await picture("waiting");
+	rmSync(join(bin, "hold-gh"));
+	await browser.wait(there('[data-github-item="27"]'));
+	await browser.wait(there('[data-github-site="minor"]'));
+
+	const attributes = (selector: string, name: string) =>
+		browser.evaluate(
+			`[...document.querySelectorAll(${JSON.stringify(selector)})].map((it) => it.getAttribute(${JSON.stringify(name)}))`,
+		);
+	assert.deepEqual(await attributes("[data-github-item] [data-github-mark]", "aria-label"), [
+		"Checks passed",
+		"Checks running",
+		"Checks failed",
+		"Draft",
+		"Open",
+		"Checks passed",
+	]);
+	assert.deepEqual(
+		await attributes("[data-github-merge]", "data-hierarchy"),
+		["primary", "tertiary", "tertiary", "tertiary", "tertiary", "primary"],
+		"only what passed its checks, and its review where one is asked for",
+	);
+	assert.deepEqual((await attributes("[data-github-merge]", "aria-label")) as string[], [
+		"Merge #34",
+		"Merge #33",
+		"Merge #31",
+		"Merge #29",
+		"Merge #28",
+		"Merge #27",
+	]);
+	const fits = async (width: number) => {
+		await browser.size({ width, height: 844, phone: width < 768 });
+		await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+		await browser.wait(there("[data-github-item]"));
+		assert.equal(
+			await browser.evaluate(
+				`[...document.querySelectorAll("[data-github], [data-github-rows]")].every((it) => it.scrollWidth <= it.clientWidth)`,
+			),
+			true,
+			`nothing reaches past the pane at ${width}`,
+		);
+	};
+	/** The least contrast of the pane's own words with what is behind them, and the words. */
+	const leastContrast = `(() => {
+		const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+		const over = (colors) => { canvas.clearRect(0, 0, 1, 1); for (const color of colors) { canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); } return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+		const light = (rgb) => { const [r, g, b] = rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+		let least = [99, ""];
+		for (const it of document.querySelectorAll("[data-github] *")) {
+			if (![...it.childNodes].some((node) => node.nodeType === 3 && node.data.trim() !== "") || it.closest("[aria-disabled=true], :disabled, [data-disabled]")) continue;
+			const behind = []; for (let at = it; at !== null; at = at.parentElement) behind.unshift(getComputedStyle(at).backgroundColor);
+			const [a, b] = [light(over(["white", ...behind])), light(over(["white", ...behind, getComputedStyle(it).color]))];
+			const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+			if (ratio < least[0]) least = [ratio, it.textContent];
+		}
+		return least;
+	})()`;
+	const readable = async (where: string) => {
+		await browser.wait(`document.querySelector("[data-github]").getAnimations({ subtree: true }).length === 0`);
+		const [ratio, words] = (await browser.evaluate(leastContrast)) as [number, string];
+		assert.ok(ratio >= 4.5, `${where}: "${words}" has a contrast of ${ratio.toFixed(2)}`);
+		return ratio;
+	};
+	await readable("light");
+	await picture("states");
+	await browser.colorScheme("dark");
+	await browser.wait(`getComputedStyle(document.documentElement).colorScheme === "dark"`);
+	await browser.settled('[data-github-merge="34"]');
+	await readable("dark");
+	await picture("states-dark");
+	await browser.click('[data-github-list="issues"]');
+	await browser.wait(there('[data-github-item="7"]'));
+
+	// While picking, a press anywhere on a row checks it, and All checks every one.
+	await browser.click("[data-github-autopilot]");
+	const press = (selector: string) =>
+		browser.evaluate(
+			`(() => { const { right, top, height } = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); const it = document.elementFromPoint(right - 12, top + height / 2); it.click(); return it.getAttribute("data-github-check"); })()`,
+		);
+	assert.equal(await press('[data-github-item="9"]'), "9");
+	await browser.wait(there('[data-github-item="9"][data-picked]'));
+	await browser.wait(says("1 of 3 chosen"));
+	await readable("dark, picking");
+	await picture("picking-dark");
+	await browser.click("[data-github-all]");
+	await browser.wait(says("3 of 3 chosen"));
+	await browser.click("[data-github-all]");
+	await browser.wait(`document.querySelectorAll("[data-github-item][data-picked]").length === 0`);
+	await browser.click("[data-github-cancel]");
+
+	// The outcome stays until it is dismissed, and the focus with it.
+	await browser.click('[data-github-resolve="12"]');
+	await browser.wait(there("[data-github-started]"));
+	await readable("dark, an outcome");
+	await browser.colorScheme("light");
+	await browser.wait(`getComputedStyle(document.documentElement).colorScheme !== "dark"`);
+	await browser.settled("[data-github-dismiss]");
+	await readable("light, an outcome");
+	await picture("outcome");
+	await browser.click("[data-github-dismiss]");
+	await browser.wait(`!(${there("[data-github-dismiss]")})`);
+	assert.equal(await browser.evaluate(focused('[data-github-list="issues"]')), true);
+
+	await browser.click('[data-github-list="pulls"]');
+	await browser.wait(there('[data-github-item="31"]'));
+	await fits(768);
+	await picture("states-narrow");
+	await fits(375);
+	await picture("states-phone");
+	await browser.colorScheme("dark");
+	await browser.wait(`getComputedStyle(document.documentElement).colorScheme === "dark"`);
+	await browser.settled('[data-github-merge="34"]');
+	await picture("states-phone-dark");
+	assert.deepEqual(browser.errors, []);
+});

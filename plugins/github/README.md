@@ -5,6 +5,10 @@ Resolve an issue or review a pull request with a new session, merge a pull reque
 
 ![The issues of a repository beside a conversation](images/issues.png)
 
+The mark at the start of a row says how it stands: ✓ checks passed, a clock while they run, ✕ failed, a dashed ring for a
+draft. **Merge** is filled only on a pull request whose checks passed and which is approved, or needs no review; elsewhere it is
+there, but quiet.
+
 On a phone it is a tab of the session ([picture](images/phone.png)).
 
 It is [rex-extensions' GitHub panel](https://github.com/luongnv89/rex-extensions/tree/main/github) for Pi Roam.
@@ -24,12 +28,12 @@ its page in your browser.
 - **Resolve** and **Review** (GitHub) start a new session beside this one, in the same folder and with the same model, and
   send it the issue's or the pull request's number. The agent uses the `issue-resolver` or `issue-pr-review` skill of
   [IDD](https://luongnv.com/idd) if it has it, and works without it otherwise.
-- **Auto-pilot** (GitHub's issues) starts one session on all the issues you check.
+- **Auto-pilot** (GitHub's issues) starts one session on all the issues you check: press a row, or **All**.
 - **Merge** asks first, and says how it will merge: squash where the repository allows it, else a merge commit, else a
   rebase; on GitLab the project's own method. It merges only the commit you saw: when someone pushed since, it refuses.
   When someone else already merged it, it says so and does nothing.
 - **Close** closes an issue without resolving it, and asks first too.
-- The mark beside the name is GitHub's own state, from [githubstatus.com](https://www.githubstatus.com).
+- When GitHub itself has trouble, a line under the name says so, from [githubstatus.com](https://www.githubstatus.com).
 
 After a merge the branch is deleted on the site. A checkout on that branch, or on the default one, with nothing uncommitted
 is then switched to the default branch and pulled, and the local copy of the branch is deleted if all its commits merged.

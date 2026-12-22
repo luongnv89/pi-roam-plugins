@@ -52,6 +52,10 @@ A skipped test makes its rows UNVERIFIED.
 | F37 | No description holds the server up | an issue made of 65,000 spaces | read the test | `✔ reads any description at once, however it is made to be slow` | no | plugins/github/forge.ts |
 | F39 | A program that hangs is stopped | gh, glab or git waiting for a network or a prompt | read the test | `✔ stops a program that hangs, after a minute unless told otherwise, and says so` | no | plugins/github/run.ts |
 | F44 | Open for a whole project | two sessions of a project, and another project | read the test; look at `github-project.png` | `✔ is open or closed in all of a project's sessions at once`; the picture shows the session `Another` with the pane, opened in `Try` | no | plugins/github/project.tsx |
+| F46 | How each pull request stands | six pull requests in different states | read the test; look at `github-states.png` and `github-states-dark.png` | `✔ says how each pull request stands, and asks only for what is ready` (its words have a contrast of at least 4.5:1); the pictures show a mark at the start of each row (✓, a clock, ✕, a dashed ring, a ring with a dot), and a filled Merge only on the two with passed checks and either approved or without a review to wait for | no | plugins/github/marks.tsx, plugins/github/rows.tsx |
+| F47 | Check a whole row, or all | **Auto-pilot**, then a row, `[data-github-all]` | read the test; look at `github-picking-dark.png` | the test of F46; the picture shows `1 of 3 chosen`, the checked row tinted, checkboxes where the marks were | no | plugins/github/pane.tsx, plugins/github/pane.module.css |
+| F48 | Dismiss the outcome | `[data-github-dismiss]` | read the test; look at `github-outcome.png` | the test of F46 (the focus is on the lists' control after it); the picture shows `Started a session.`, its link and ✕ | no | plugins/github/pane.tsx |
+| F49 | Rows to come | the first read under way | read the test; look at `github-waiting.png` | the test of F46; the picture shows three grey placeholder rows | no | plugins/github/pane.tsx |
 
 ## mcc usage
 
