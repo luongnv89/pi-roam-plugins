@@ -1,7 +1,7 @@
 // The GitHub pane: the repository the conversation works in, with what is open in it. Its head names the repository and
 // GitHub's own state; under it the pull requests or the issues, each with its buttons. One act runs at a time.
 
-import { Button, IconButton, Link, SegmentedControl, Text } from "@earendil-works/elanor-react";
+import { announce, Button, IconButton, Link, SegmentedControl, Text } from "@earendil-works/elanor-react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey, Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { ConversationChoice } from "@earendil-works/pi-roam/v1/sessions";
@@ -21,11 +21,11 @@ import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useSessionModels } from "@earendil-works/pi-roam/v1/web/providers";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Issue, Panel, type Pull, type Repo, type SiteStatus } from "./contract.ts";
 import { messages } from "./messages.ts";
 import styles from "./pane.module.css";
-import { ButtonsPreference, LISTS, ListPreference, ModelPreference } from "./preferences.ts";
+import { ButtonsPreference, LISTS, type List, ListPreference, ModelPreference } from "./preferences.ts";
 import { type Action, DEFAULT_LABELS, DEFAULT_PROMPTS } from "./prompts.ts";
 import { IssueRow, PullRow } from "./rows.tsx";
 import { PaneSettings } from "./settings.tsx";
@@ -59,7 +59,7 @@ export function GithubPane({ session, conversation }: SidePartProps<undefined>) 
 
 type PanelNow = Held<typeof Panel, typeof NOTHING>["plain"];
 
-/** What the last act did, over the lists until the next one. */
+/** What the last act did, over the list until the next one: the list alone scrolls, so it stays in view. */
 export type Said = { readonly text: string; readonly failed?: boolean; readonly session?: SessionId };
 
 function Repository({
@@ -126,15 +126,18 @@ function Repository({
 			) : read.kind === "failed" ? (
 				<ErrorLine text={`${t("cantRead")} ${read.details}`} />
 			) : (
-				<Lists
-					at={at}
-					conversation={conversation}
-					panel={panel}
-					remove={shown.remove}
-					refresh={refresh}
-					repo={read.repo}
-					session={session}
-				/>
+				<>
+					<ErrorLine text={shown.problem === undefined ? undefined : `${t("cantRead")} ${shown.problem}`} />
+					<Lists
+						at={at}
+						conversation={conversation}
+						panel={panel}
+						remove={shown.remove}
+						refresh={refresh}
+						repo={read.repo}
+						session={session}
+					/>
+				</>
 			)}
 			<ErrorLine text={shown.error} />
 			{sheet.isOpen(SETTINGS) ? <PaneSettings onClose={sheet.close} session={session} /> : null}
@@ -222,6 +225,10 @@ function Lists({
 	const choosing = useAction();
 	const acting = useAction();
 	const [said, setSaid] = useState<Said>();
+	/** The row whose button started the session on its way. */
+	const [starting, setStarting] = useState<number>();
+	const bar = useRef<HTMLDivElement>(null);
+	const rows = useRef<HTMLUListElement>(null);
 	// The issues checked for Auto-pilot; `undefined`: not picking any.
 	const [checked, setChecked] = useState<ReadonlySet<number>>();
 	const github = repo.forge === "github";
@@ -233,6 +240,7 @@ function Lists({
 	const start = async (action: Action, numbers: readonly number[]) => {
 		if (model === undefined) return setSaid({ text: t("noModel"), failed: true });
 		setSaid(undefined);
+		setStarting(action === "autopilot" ? undefined : numbers[0]);
 		const result = await acting.run((ctx) =>
 			panel.start(
 				{
@@ -250,12 +258,35 @@ function Lists({
 		setChecked(undefined);
 		setSaid({ text: t("started"), session: result.value.session });
 	};
-	const row = { busy: acting.pending, panel, at, onSaid: setSaid, refresh, remove };
+	/** Says what a confirmed act did, aloud too: its question, still open, hides the line from a screen reader. */
+	const say = (next: Said) => {
+		setSaid(next);
+		if (bar.current !== null) announce(next.text, bar.current);
+	};
+	/** Takes a row out, moving a focus that would go with it (in the row or its question) to the row beside it. */
+	const take = (from: List, number: number) => {
+		const gone = rows.current?.querySelector(`[data-github-item="${number}"]`);
+		const { activeElement, body } = document;
+		const goes =
+			activeElement === null ||
+			activeElement === body ||
+			gone?.contains(activeElement) ||
+			activeElement.closest("[data-github-confirm]") !== null;
+		if (gone && goes) {
+			const beside = (gone.nextElementSibling ?? gone.previousElementSibling)?.querySelector<HTMLElement>(
+				"[data-github-merge], [data-github-close]",
+			);
+			(beside ?? bar.current?.querySelector<HTMLElement>(`[data-github-list="${from}"]`))?.focus();
+		}
+		remove(from, number);
+	};
+	const row = { busy: acting.pending, panel, at, onSaid: say, refresh, remove: take };
+	const isStarting = (number: number) => acting.pending && starting === number;
 	const items: readonly (Pull | Issue)[] = list === "pulls" ? repo.pulls : repo.issues;
 	const listError = list === "pulls" ? repo.pullsError : repo.issuesError;
 	return (
 		<>
-			<div className={styles.bar}>
+			<div className={styles.bar} ref={bar}>
 				<SegmentedControl.Root<(typeof LISTS)[number]>
 					aria-label={t("title")}
 					density="compact"
@@ -305,7 +336,7 @@ function Lists({
 			{items.length === 0 && listError === "" ? (
 				<Text className={styles.note}>{t(list === "pulls" ? "noPulls" : "noIssues")}</Text>
 			) : null}
-			<ul className={styles.list} data-github-rows={list}>
+			<ul className={styles.list} data-github-rows={list} ref={rows}>
 				{list === "pulls"
 					? repo.pulls.map((pull) => (
 							<PullRow
@@ -315,6 +346,7 @@ function Lists({
 								onReview={github ? () => void start("review", [pull.number]) : undefined}
 								pull={pull}
 								reviewLabel={labelOf("review")}
+								starting={isStarting(pull.number)}
 							/>
 						))
 					: repo.issues.map((issue) => (
@@ -338,6 +370,7 @@ function Lists({
 								issue={issue}
 								onResolve={github ? () => void start("resolve", [issue.number]) : undefined}
 								resolveLabel={labelOf("resolve")}
+								starting={isStarting(issue.number)}
 							/>
 						))}
 			</ul>

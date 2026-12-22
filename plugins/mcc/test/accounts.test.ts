@@ -129,6 +129,28 @@ it("keeps what only a live lookup finds: a failed account, and a login's end", a
 	);
 });
 
+it("forgets a failure once mcc has newer numbers", async () => {
+	const at = (seconds: number) => new Date(Date.now() + seconds * 1_000).toISOString();
+	const failed = { status: "unavailable", reason: "token_expired" };
+	const reasonAfter = async (updated: string, refreshed: string, more: object = {}) => {
+		const { reader } = standIn({
+			"usage --json-v2": {
+				stdout: JSON.stringify({
+					schema: 2,
+					refreshed_at: refreshed,
+					profiles: [account("a", 1, {}, { updated_at: updated, ...more })],
+				}),
+			},
+			"usage --all --json-v2": { code: 1, stdout: print(account("a", null, {}, failed)) },
+		});
+		return (await reader.refresh()).accounts[0]?.reason;
+	};
+	assert.equal(await reasonAfter(at(-60), at(-1)), "token_expired", "the numbers from before the lookup");
+	assert.equal(await reasonAfter(at(60), at(-1)), "", "the status line saved newer ones");
+	assert.equal(await reasonAfter(at(-60), at(60)), "", "mcc usage --all ran in a terminal");
+	assert.equal(await reasonAfter(at(60), at(60), { status: "unavailable", reason: "network" }), "network");
+});
+
 it("says why mcc can't be read", async () => {
 	const read = async (answer: Partial<Ran> | "missing" | "timeout") =>
 		(await standIn({ "usage --json-v2": answer }).reader.read()) as { missing: boolean; problem: string };

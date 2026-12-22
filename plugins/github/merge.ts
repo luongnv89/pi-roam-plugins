@@ -33,7 +33,14 @@ export async function mergePull(
 	if (repo.method === "")
 		throw invalid("args", "github: no merge method", { message: messages.message("noMethod", ref) });
 	const pull = forge.facts(await read(forge.viewArgs(number)));
-	const ran = await run(forge.program, forge.mergeArgs(number, repo.method, head, after === "delete"), context);
+	// The list may be old. gh answers a merge of a merged one with success, whatever its branch holds by now.
+	if (pull.state === "merged")
+		return { state: "merged", steps: ["it was already merged, so nothing else was done"], failed: false };
+	if (pull.state !== "open")
+		throw refused(pull.state === "closed" ? "it's closed" : `${forge.program} didn't say whether it's open`);
+	const inFork = whyNotOurs(forge.program, pull);
+	const deletes = after === "delete" && inFork === undefined;
+	const ran = await run(forge.program, forge.mergeArgs(number, repo.method, head, deletes), context);
 	if (ran.code !== 0) throw refused(whyOf(ran, forge.program));
 
 	// Accepted is not merged yet: it may wait for its checks or in a queue.
@@ -43,7 +50,11 @@ export async function mergePull(
 	if (state !== "merged") return { state: "unknown", steps: [], failed: false };
 	if (after === "keep") return { state: "merged", steps: [], failed: false };
 	const steps = [
-		...(forge.id === "github" ? await deleteBranch(repo, pull, run, context) : []),
+		...(forge.id === "github"
+			? await deleteBranch(repo, pull, head, run, context)
+			: inFork === undefined
+				? []
+				: [keptBranch(pull, inFork)]),
 		...(await tidyCheckout(repo, pull, head, run, context)),
 	];
 	return { state: "merged", steps: steps.map(({ said }) => said), failed: steps.some(({ failed }) => failed) };
@@ -65,16 +76,75 @@ const failure = (said: string, ran: Ran, program: string): Step => ({
 	failed: true,
 });
 
+const keptBranch = ({ branch }: PullFacts, why: string): Step => done(`kept the branch ${branch}: ${why}`);
+
+/** Why `pull`'s branch isn't the repository's own to delete; `undefined`: it is. */
+function whyNotOurs(program: string, { fork }: PullFacts): string | undefined {
+	if (fork === false) return undefined;
+	return fork ? "it's in a fork" : `${program} didn't say whether it's in a fork`;
+}
+
 /** Deletes a merged pull request's branch on GitHub, or says why it stays. */
-async function deleteBranch(repo: RepoFacts, pull: PullFacts, run: Run, context: Context): Promise<readonly Step[]> {
+async function deleteBranch(
+	repo: RepoFacts,
+	pull: PullFacts,
+	head: string,
+	run: Run,
+	context: Context,
+): Promise<readonly Step[]> {
 	const plan = branchToDelete(repo, pull);
 	if (plan === undefined) return [];
-	if ("kept" in plan) return [done(`kept the branch ${pull.branch}: ${plan.kept}`)];
+	if ("kept" in plan) return [keptBranch(pull, plan.kept)];
+	const needed = await whyNeeded(pull, run, context);
+	if (needed !== undefined) return [keptBranch(pull, needed)];
+	// Last, right before it goes: commits pushed since the merge are nowhere else.
+	const tip = await run("gh", refCall(repo, pull.branch, "ref"), context);
+	if (tip.code !== 0 && `${tip.stderr}\n${tip.stdout}`.includes("HTTP 404"))
+		return [done(`the branch ${pull.branch} was already deleted`)];
+	if (tip.code !== 0) return [failure(`kept the branch ${pull.branch}, its tip can't be read`, tip, "gh")];
+	if (!isCommit(head) || tipIn(tip) !== head) return [keptBranch(pull, "its tip isn't the commit that merged")];
 	const ran = await run("gh", plan.args, context);
 	if (ran.code === 0) return [done(`deleted the branch ${pull.branch}`)];
 	if (`${ran.stderr}\n${ran.stdout}`.includes("Reference does not exist"))
 		return [done(`the branch ${pull.branch} was already deleted`)];
 	return [failure(`couldn't delete the branch ${pull.branch}`, ran, "gh")];
+}
+
+/**
+ * Why another open pull request keeps `pull`'s branch; `undefined`: none does. GitHub closes those into a branch
+ * deleted through its API, where its own button would first move them to the branch this one merged into.
+ */
+async function whyNeeded({ branch }: PullFacts, run: Run, context: Context): Promise<string | undefined> {
+	const ran = await run(
+		"gh",
+		["pr", "list", "--base", branch, "--state", "open", "--limit", "1", "--json", "number"],
+		context,
+	);
+	const pulls = ran.code === 0 ? parsed(ran) : undefined;
+	if (!Array.isArray(pulls)) return "gh didn't say whether another pull request merges into it";
+	const [first] = pulls as readonly { readonly number?: unknown }[];
+	return first === undefined ? undefined : `#${String(first.number)} merges into it`;
+}
+
+function parsed(ran: Ran): unknown {
+	try {
+		return JSON.parse(ran.stdout);
+	} catch {
+		return undefined;
+	}
+}
+
+/** The commit GitHub's API says a ref is at. */
+function tipIn(ran: Ran): unknown {
+	const answer = parsed(ran) as { readonly object?: { readonly sha?: unknown } } | null | undefined;
+	return answer?.object?.sha;
+}
+
+/** GitHub's API on a branch of `repo`: `ref` reads it, `refs` changes it. */
+function refCall(repo: RepoFacts, branch: string, part: "ref" | "refs", ...options: string[]): readonly string[] {
+	const name = branch.split("/").map(encodeURIComponent).join("/");
+	const { host } = new URL(repo.url);
+	return ["api", "--hostname", host, ...options, `repos/${repo.name}/git/${part}/heads/${name}`];
 }
 
 /**
@@ -86,15 +156,15 @@ export function branchToDelete(
 	pull: PullFacts,
 ): { readonly args: readonly string[] } | { readonly kept: string } | undefined {
 	if (repo.autoDelete) return undefined;
-	if (pull.fork !== false) return { kept: pull.fork ? "it's in a fork" : "gh didn't say whether it's in a fork" };
+	const inFork = whyNotOurs("gh", pull);
+	if (inFork !== undefined) return { kept: inFork };
 	if (!isBranchName(pull.branch)) return { kept: "its name isn't one git takes" };
 	if (repo.defaultBranch === "" || pull.base === "") return { kept: "gh didn't say which branch is the default" };
 	if (pull.branch === pull.base || pull.branch === repo.defaultBranch)
 		return { kept: "it's the default branch, or the one it merged into" };
 	const host = URL.canParse(repo.url) ? new URL(repo.url).host : "";
 	if (host === "" || !isRepoName(repo.name)) return { kept: "the repository's name can't be read" };
-	const ref = pull.branch.split("/").map(encodeURIComponent).join("/");
-	return { args: ["api", "--hostname", host, "-X", "DELETE", `repos/${repo.name}/git/refs/heads/${ref}`] };
+	return { args: refCall(repo, pull.branch, "refs", "-X", "DELETE") };
 }
 
 /** Never `.` or `..`: the name goes into an address. */

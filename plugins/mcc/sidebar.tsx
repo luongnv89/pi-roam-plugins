@@ -3,6 +3,7 @@
 
 import { IconButton } from "@earendil-works/elanor-react";
 import {
+	ErrorLine,
 	ExpandLessIcon,
 	ExpandMoreIcon,
 	RefreshIcon,
@@ -16,6 +17,7 @@ import { type Account, type Limit, MccUsage } from "./contract.ts";
 import { dollars, levelOf, peakOf, percentText, spentPercent, until } from "./format.ts";
 import { messages } from "./messages.ts";
 import { SidebarPreference } from "./preference.ts";
+import { DefaultMark } from "./table.tsx";
 import styles from "./usage.module.css";
 import { useUsage } from "./use-usage.ts";
 
@@ -52,7 +54,7 @@ function Accounts({ folded }: { readonly folded: boolean }) {
 					disabled={refreshing}
 					focusableWhenDisabled
 					onClick={refresh}
-					title={error ?? t("refresh")}
+					title={t("refresh")}
 				>
 					<RefreshIcon />
 				</IconButton>
@@ -65,6 +67,7 @@ function Accounts({ folded }: { readonly folded: boolean }) {
 					{folded ? <ExpandMoreIcon /> : <ExpandLessIcon />}
 				</IconButton>
 			</div>
+			<ErrorLine text={error} />
 			{usage.problem === "" ? null : <p className={styles.trouble}>{usage.problem}</p>}
 			{folded ? null : (
 				<ul className={styles.accounts}>
@@ -83,9 +86,10 @@ function AccountLine({ account }: { readonly account: Account }) {
 	const spent = spentPercent(account);
 	return (
 		<li data-mcc-line={name}>
-			<span className={styles.lineName} data-usual={isDefault || undefined}>
-				{name}
-				{reason !== "" || loginWarning ? <span data-level="warning"> ⚠</span> : null}
+			<span className={styles.lineName}>
+				<span className={styles.lineText}>{name}</span>
+				{isDefault ? <DefaultMark /> : null}
+				{reason !== "" || loginWarning ? <span data-level="warning">⚠</span> : null}
 			</span>
 			{apiKey ? (
 				<span data-level={spent === undefined ? undefined : levelOf(Math.round(spent))} title={t("spend")}>

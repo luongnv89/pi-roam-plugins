@@ -29,8 +29,11 @@ export type Mcc = {
 export function mcc(run: RunMcc = runMcc): Mcc {
 	let latest: { readonly at: number; readonly usage: Promise<Usage> } | undefined;
 	let refreshing: Promise<Usage> | undefined;
-	/** From the last live lookup, by account: what was wrong, and a login's end only the macOS Keychain says. */
-	let live: ReadonlyMap<string, Pick<Account, "reason" | "loginEndsAt">> = new Map();
+	/** From the last live lookup (`at`: its end), by account: what was wrong, and a login's end only the Keychain says. */
+	let live: { readonly at: number; readonly found: ReadonlyMap<string, Pick<Account, "reason" | "loginEndsAt">> } = {
+		at: 0,
+		found: new Map(),
+	};
 
 	const ask = async (args: readonly string[], timeout: number) => {
 		const ran = await run(args, { timeout });
@@ -43,17 +46,25 @@ export function mcc(run: RunMcc = runMcc): Mcc {
 	const now = async (): Promise<Usage> => {
 		try {
 			const { accounts, refreshedAt } = await ask(["usage", "--json-v2"], READ_MS);
-			return { accounts: accounts.map(known), refreshedAt, missing: false, problem: "" };
+			return {
+				accounts: accounts.map((account) => known(account, refreshedAt)),
+				refreshedAt,
+				missing: false,
+				problem: "",
+			};
 		} catch (error) {
 			const { message, missing } = error instanceof LookupFailed ? error : new LookupFailed(String(error));
 			return { accounts: [], refreshedAt: "", missing, problem: message };
 		}
 	};
-	const known = (account: Account): Account => {
-		const found = live.get(account.name);
+	const known = (account: Account, refreshedAt: string): Account => {
+		const found = live.found.get(account.name);
 		if (found === undefined) return account;
 		const kept = Date.parse(found.loginEndsAt) > Date.now() ? found.loginEndsAt : "";
-		return { ...account, reason: found.reason || account.reason, loginEndsAt: account.loginEndsAt || kept };
+		// Numbers newer than the lookup, read outside this plugin, say more than its failure.
+		const passed = [account.updatedAt, refreshedAt].some((time) => Date.parse(time) > live.at);
+		const reason = (passed ? "" : found.reason) || account.reason;
+		return { ...account, reason, loginEndsAt: account.loginEndsAt || kept };
 	};
 	const read = () => {
 		if (latest === undefined || Date.now() - latest.at > FRESH_MS) latest = { at: Date.now(), usage: now() };
@@ -61,7 +72,10 @@ export function mcc(run: RunMcc = runMcc): Mcc {
 	};
 	const lookUp = async (): Promise<Usage> => {
 		const { accounts } = await ask(["usage", "--all", "--json-v2"], LIVE_MS);
-		live = new Map(accounts.map(({ name, reason, loginEndsAt }) => [name, { reason, loginEndsAt }]));
+		live = {
+			at: Date.now(),
+			found: new Map(accounts.map(({ name, reason, loginEndsAt }) => [name, { reason, loginEndsAt }])),
+		};
 		latest = undefined;
 		return read();
 	};

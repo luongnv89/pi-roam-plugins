@@ -42,21 +42,21 @@ export function UsageTable({ accounts, here, now }: TableProps) {
 							</td>
 						) : (
 							<>
-								<td title={account.provider === "devin" ? t("perDay") : undefined}>
+								<td>
+									<Daily account={account} />
 									<LimitCell limit={account.first} now={now} />
 								</td>
 								<td>
 									<LimitCell limit={account.week} now={now} />
-									{isOld(account.updatedAt, now) ? (
-										<span className={styles.old}> {t("old", since(account.updatedAt, now))}</span>
-									) : null}
+									<Age iso={account.updatedAt} now={now} />
 								</td>
 								{models.map((name) => {
 									const model = account.models.find((each) => each.name === name);
 									return (
-										<td data-old={isOld(account.modelsUpdatedAt, now) || undefined} key={name}>
+										<td key={name}>
 											{/* It starts over with the week. */}
 											<LimitCell limit={model && { percent: model.percent, resetsAt: "" }} now={now} />
+											{model === undefined ? null : <Age iso={account.modelsUpdatedAt} now={now} />}
 										</td>
 									);
 								})}
@@ -87,8 +87,9 @@ export function DetailsTable({ accounts, here, now }: TableProps) {
 			<tbody>
 				{accounts.map((account) => {
 					const left = until(account.loginEndsAt, now);
+					const firstResets = clock(account.first?.resetsAt ?? "", now, locale);
 					return (
-						<tr key={account.name}>
+						<tr data-mcc-account={account.name} key={account.name}>
 							<Name account={account} here={here} />
 							<td>{ago(account.lastActivity)}</td>
 							<td data-level={account.loginWarning ? "warning" : undefined}>
@@ -97,7 +98,10 @@ export function DetailsTable({ accounts, here, now }: TableProps) {
 							<td data-level={isOld(account.updatedAt, now) ? "warning" : undefined}>
 								{ago(account.updatedAt)}
 							</td>
-							<td>{clock(account.first?.resetsAt ?? "", now, locale) || "–"}</td>
+							<td>
+								{firstResets === "" ? null : <Daily account={account} />}
+								{firstResets || "–"}
+							</td>
 							<td>{clock(account.week?.resetsAt ?? "", now, locale) || "–"}</td>
 						</tr>
 					);
@@ -112,11 +116,7 @@ function Name({ account, here }: { readonly account: Account; readonly here: str
 	const mark = here !== "" && account.name === here;
 	return (
 		<th scope="row">
-			<span
-				className={styles.name}
-				data-usual={account.isDefault || undefined}
-				title={account.isDefault ? t("usual") : undefined}
-			>
+			<span>
 				<span className={styles.here}>
 					{mark ? (
 						<span aria-label={t("here")} data-mcc-here="" role="img" title={t("here")}>
@@ -125,9 +125,37 @@ function Name({ account, here }: { readonly account: Account; readonly here: str
 					) : null}
 				</span>
 				{account.name}
+				{account.isDefault ? (
+					<>
+						{" "}
+						<DefaultMark />
+					</>
+				) : null}
 			</span>
 		</th>
 	);
+}
+
+/** After the name of the account mcc uses where nothing else is set. */
+export function DefaultMark() {
+	const { t } = useMessages(messages);
+	return (
+		<span aria-label={t("usual")} className={styles.quiet} data-mcc-default="" role="img" title={t("usual")}>
+			★
+		</span>
+	);
+}
+
+/** Before a limit under "5 hours" that is Devin's daily one. */
+function Daily({ account }: { readonly account: Account }) {
+	const { t } = useMessages(messages);
+	return account.provider === "devin" ? <span className={styles.quiet}>{t("daily")} </span> : null;
+}
+
+/** After numbers more than an hour old. */
+function Age({ iso, now }: { readonly iso: string; readonly now: number }) {
+	const { t } = useMessages(messages);
+	return isOld(iso, now) ? <span className={styles.old}> {t("old", since(iso, now))}</span> : null;
 }
 
 function LimitCell({ limit, now }: { readonly limit: Limit | null | undefined; readonly now: number }) {

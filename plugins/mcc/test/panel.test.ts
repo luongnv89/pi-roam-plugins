@@ -1,7 +1,16 @@
 // On a real server with a stand-in for mcc on the PATH: who is answered, and (when browser tests are asked for) the
 // accounts in the sidebar and the panel, wide and on a phone.
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, it, mock } from "node:test";
@@ -58,12 +67,23 @@ const printed = (work: number) => ({
 			last_activity: inHours(-3),
 			login_expires_at: inHours(300),
 		},
-		{ name: "work", usage: usage(work, 84), last_activity: inHours(-0.2) },
+		{
+			name: "work",
+			usage: usage(work, 84, {
+				extras: { updated_at: inHours(-3.1), models: [{ model: "Fable", percent: work / 2 }] },
+			}),
+			last_activity: inHours(-0.2),
+		},
 		{ name: "old", usage: { status: "unavailable", reason: "token_expired" } },
 		{
 			name: "devin",
 			provider: "devin",
-			usage: { status: "ok", daily: { percent: 3 }, weekly: { percent: 54 }, overage_usd: 3.5 },
+			usage: {
+				status: "ok",
+				daily: { percent: 3, resets_at: inHours(9) },
+				weekly: { percent: 54 },
+				overage_usd: 3.5,
+			},
 		},
 		{ name: "api", auth: "api_key", usage: { status: "no_data", est_cost_usd: 4.6, budget_usd: 50 } },
 	],
@@ -178,11 +198,19 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.wait(there('[data-mcc-status="operational"]'));
 	await browser.wait(there("[data-mcc-load]"));
 	await browser.wait(says('[data-mcc-trouble="old"]', "mcc login old"));
+	// What color or a hover alone said: the default account, Devin's day, and a model limit's age.
+	await browser.wait(there('[data-mcc-line="default"] [data-mcc-default][aria-label="mcc\'s default account"]'));
+	await browser.wait(there('[data-mcc-account="default"] [data-mcc-default]'));
+	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-mcc-default]").length`), 2);
+	await browser.wait(says('[data-mcc-account="devin"]', "daily 3%"));
+	await browser.wait(says('[data-mcc-account="work"] td:last-child', "(3h old)"));
+	assert.equal(await browser.evaluate(says('[data-mcc-account="default"]', "old)")), false);
 	await browser.wait(there("[data-composer-field]"));
 	await picture("panel");
 
 	await browser.click("[data-mcc-details]");
 	await browser.wait(there('[data-mcc-table="details"]'));
+	await browser.wait(says('[data-mcc-table="details"] [data-mcc-account="devin"]', "daily "));
 	await picture("details");
 	await browser.click("[data-mcc-details]");
 	await browser.click("[data-mcc-refresh]");
@@ -194,6 +222,15 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await picture("folded");
 	await browser.click("[data-mcc-fold]");
 	await browser.wait(there("[data-mcc-line]"));
+
+	// A lookup that fails says so in the sidebar too, until one succeeds.
+	renameSync(join(bin, "live.json"), join(bin, "away.json"));
+	await browser.click("[data-mcc-sidebar] button");
+	await browser.wait(says("[data-mcc-sidebar]", "The lookup failed"));
+	await picture("failed");
+	renameSync(join(bin, "away.json"), join(bin, "live.json"));
+	await browser.click("[data-mcc-sidebar] button");
+	await browser.wait(`!(${says("[data-mcc-sidebar]", "The lookup failed")})`);
 
 	await browser.size({ width: 390, height: 844, phone: true });
 	await browser.wait(there('[data-mcc-account="work"]'));

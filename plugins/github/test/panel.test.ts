@@ -54,19 +54,24 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const plugins = [TEST_MODEL_PROVIDER, ROOT];
 const HEAD = "c".repeat(40);
 
-/** Answers from files beside it, and writes down what it was asked. */
+/** Holds a stand-in back while the file `$1` is beside it. */
+const HOLD = `held() { while [ -e "$here/$1" ]; do sleep 0.05; done; }`;
+
+/** Answers from files beside it, and writes down what it was asked; reads wait while `hold-gh` is there. */
 const GH = `#!/bin/sh
 here="$(dirname "$0")"
+${HOLD}
 echo "$PWD|$*" >> "$here/asked"
+if [ -e "$here/offline" ]; then echo "error connecting to api.github.com" >&2; exit 1; fi
 case "$1 $2" in
-	"repo view") cat "$here/repo.json" ;;
+	"repo view") held hold-gh; cat "$here/repo.json" ;;
 	"pr list") cat "$here/pulls.json" ;;
 	"issue list") cat "$here/issues.json" ;;
 	"pr view") if [ -e "$here/merged" ]; then cat "$here/after.json"; else cat "$here/before.json"; fi ;;
 	"pr merge") touch "$here/merged"; echo '[]' > "$here/pulls.json" ;;
 	"issue close")
 		if [ "$3" = 9 ]; then echo "GraphQL: no rights to close it" >&2; exit 1; fi ;;
-	"api --hostname") ;;
+	"api --hostname") echo '{"object":{"sha":"${HEAD}"}}' ;;
 	*) echo "unknown $*" >&2; exit 1 ;;
 esac
 `;
@@ -331,6 +336,8 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.click('[data-github-confirm="merge"] button:last-of-type');
 	await browser.wait(says("Merged #34; deleted the branch keep-session"));
 	await browser.wait(`!(${there('[data-github-item="34"]')})`);
+	// The question went with its row, the last one: the focus is on the lists' control, not lost.
+	await browser.wait(`document.activeElement?.matches('[data-github-list="pulls"]')`);
 	assert.ok(asked().some((line) => line.endsWith(`pr merge 34 --squash --match-head-commit ${HEAD}`)));
 
 	await browser.click('[data-github-list="issues"]');
@@ -347,3 +354,107 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });
+
+it(
+	"keeps the outcome, the list and the focus in reach through long lists, waits and failures",
+	{
+		skip: BROWSER_SKIP,
+	},
+	async () => {
+		const numbers = Array.from({ length: 20 }, (_, at) => 101 + at);
+		const list = (without: readonly number[] = []) =>
+			say(
+				"issues",
+				numbers.filter((number) => !without.includes(number)).map((number) => issue(number, `Issue ${number}`)),
+			);
+		list();
+		const hold = (name: string) => writeFileSync(join(bin, name), "");
+		const go = (name: string) => rmSync(join(bin, name));
+		const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+		writeFileSync(
+			join(bin, "git"),
+			`#!/bin/sh\nhere="$(dirname "$0")"\n${HOLD}\nheld hold-git\nexec "${real}" "$@"\n`,
+		);
+		chmodSync(join(bin, "git"), 0o755);
+
+		page = await openPage({ plugins, as: machineOwner, viewport: { width: 390, height: 844, phone: true } }, context);
+		const { browser, server } = page;
+		const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
+		const { path: at } = await startSession(server, page.as);
+		await page.open(`${at}?app=pi.coding.app`);
+		await browser.wait(there("[data-coding-add]"));
+		await browser.click("[data-coding-add]");
+		await browser.wait(there('[data-coding-add-item="montimage.github.pane"]'));
+		await browser.settled('[data-coding-add-item="montimage.github.pane"]');
+		await browser.click('[data-coding-add-item="montimage.github.pane"]');
+		await browser.wait(there('[data-github-list="issues"]'));
+		await browser.click('[data-github-list="issues"]');
+		await browser.wait(there('[data-github-item="120"]'));
+		const focused = (selector: string) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
+		/** Until no read is out: the button waits while one is. */
+		const idle = () => browser.wait(`!(${there('[data-github-refresh][aria-disabled="true"]')})`);
+		const refresh = async () => {
+			await idle();
+			await browser.click("[data-github-refresh]");
+		};
+		/** Whether what `selector` finds is on screen, nothing over it. */
+		const inView = (selector: string) =>
+			`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { x, y, width, height } = it.getBoundingClientRect(); return height > 0 && it.contains(document.elementFromPoint(x + Math.min(width, 20) / 2, y + height / 2)); })()`;
+
+		// A session on its way: the pressed button keeps the focus and says so, the others wait, and the outcome is in view.
+		hold("hold-git");
+		await browser.click('[data-github-resolve="119"]');
+		await browser.wait(says("Working"));
+		assert.equal(await browser.evaluate(inView("[data-github-said]")), true, "in view beside the last rows");
+		assert.equal(await browser.evaluate(focused('[data-github-resolve="119"][aria-busy="true"]')), true);
+		await browser.click('[data-github-close="119"]');
+		assert.equal(
+			await browser.evaluate(there('[data-github-confirm="close"]')),
+			false,
+			"a waiting button asks nothing",
+		);
+		await picture("working");
+		go("hold-git");
+		await browser.wait(there("[data-github-started]"));
+		assert.equal(await browser.evaluate(inView("[data-github-started]")), true);
+
+		// A closed row hands the focus to the one beside it, and the outcome is read out. The read it cuts short is no error.
+		const close = async (number: number) => {
+			await browser.click(`[data-github-close="${number}"]`);
+			await browser.wait(there('[data-github-confirm="close"]'));
+			await browser.settled('[data-github-confirm="close"]');
+			await browser.click('[data-github-confirm="close"] button:last-of-type');
+			await browser.wait(`!(${there(`[data-github-item="${number}"]`)})`);
+		};
+		const reads = () => asked().filter((line) => line.includes("|repo view")).length;
+		const before = reads();
+		hold("hold-gh");
+		await refresh();
+		while (reads() === before) await new Promise((next) => setTimeout(next, 20));
+		// The site's list is without it from the read that follows the close on.
+		list([119]);
+		await close(119);
+		await browser.wait(focused('[data-github-close="120"]'));
+		await browser.wait(`document.querySelector('[data-elanor-announcer="polite"]')?.textContent === "Closed #119."`);
+		go("hold-gh");
+		await idle();
+		assert.equal(await browser.evaluate(there("[data-github] [data-error-line]")), false);
+		list([119, 120]);
+		await close(120);
+		await browser.wait(focused('[data-github-close="118"]'));
+
+		// A read that fails says so over the list it had, and the checked issues stay checked.
+		await browser.click("[data-github-autopilot]");
+		await browser.click('[data-github-check="101"]');
+		hold("offline");
+		await refresh();
+		await browser.wait(says("Can't read the repository. error connecting to api.github.com"));
+		assert.equal(await browser.evaluate(there('[data-github-check="101"][aria-checked="true"]')), true);
+		await picture("offline");
+		go("offline");
+		await refresh();
+		await browser.wait(`!(${says("Can't read the repository")})`);
+		assert.equal(await browser.evaluate(there('[data-github-check="101"][aria-checked="true"]')), true);
+		assert.deepEqual(browser.errors, []);
+	},
+);

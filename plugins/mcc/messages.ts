@@ -30,7 +30,7 @@ export const messages = mccPlugin.messages({
 		firstResets: "5 hours reset",
 		weekResets: "Week resets",
 		resetsIn: (left: string) => `Starts over in ${left}`,
-		perDay: "Per day",
+		daily: "daily",
 		here: "mcc run starts this account in this session's folder",
 		usual: "mcc's default account",
 		ended: "ended",

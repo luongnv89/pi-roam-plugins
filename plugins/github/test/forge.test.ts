@@ -93,6 +93,30 @@ it("shows a description as prose on one line", () => {
 	assert.equal(plain("x".repeat(2_000)).length, 400);
 });
 
+it("drops what a description's marks leave open, and marks with nothing after them", () => {
+	assert.equal(
+		plain("Why\r\n\r\n---\r\n> quoted\r\n1. first\r\n-\r\n##\r\nlast <!-- never closed"),
+		"Why quoted first last",
+	);
+	assert.equal(plain("[a [b](https://x.test/c_(d)) ![s](y.png)"), "[a b)");
+	assert.equal(plain(`${"<!-- a -->".repeat(3)}said${" ".repeat(5_000)}far`), "said");
+});
+
+it("reads any description at once, however it is made to be slow", () => {
+	const long = 65_000;
+	const runs = [" ", "\n", " \n", "\t", "[", "![", "[a](", "<!--", "```", "<p ", "#", "- ", "-", "> ", "1", "&", "*"];
+	for (const run of runs) {
+		const body = `Hi\n${run.repeat(long / run.length)}x`;
+		// Also as long as is read, where a slow pattern would still be cubic.
+		for (const said of [body, `${body.slice(0, 3_999)}x`]) {
+			const start = performance.now();
+			plain(said);
+			const took = performance.now() - start;
+			assert.ok(took < 250, `${JSON.stringify(run)} took ${Math.round(took)} ms`);
+		}
+	}
+});
+
 it("fills numbers alone into a prompt, and refuses one that names none", () => {
 	assert.equal(promptOf("resolve", " Fix #{number}, then #{number} ", [12]), "Fix #12, then #12");
 	assert.equal(promptOf("autopilot", "--issues {numbers}", [12, 15]), "--issues 12,15");

@@ -1,6 +1,6 @@
 // The repository as the pane shows it: read as it opens, every two minutes while the page is visible, and when asked.
 // The last answer stays while the next is out. What was merged or closed here leaves at once, also from a read that
-// was already under way.
+// was already under way. A read that fails keeps the list there was, and what it holds: checked issues, an open question.
 
 import { type Context, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import { useAction } from "@earendil-works/pi-roam/v1/web";
@@ -13,6 +13,9 @@ const EVERY_MS = 120_000;
 export type RepoShown = {
 	/** `undefined` until the first answer. */
 	readonly read: RepoRead | undefined;
+	/** Why the site refused the newest read, under an older `read` still shown. */
+	readonly problem: string | undefined;
+	/** Why the newest read got no answer at all. */
 	readonly error: string | undefined;
 	readonly reading: boolean;
 	readonly refresh: () => void;
@@ -20,12 +23,15 @@ export type RepoShown = {
 	readonly remove: (list: List, number: number) => void;
 };
 
+type Answer = { readonly asked: number; readonly read: RepoRead; readonly problem?: string };
 type Gone = { readonly list: List; readonly number: number; readonly before: number };
 
 export function useRepo(load: ((ctx: Context) => Promise<RepoRead>) | undefined): RepoShown {
 	const action = useAction();
 	const [asked, setAsked] = useState(0);
-	const [answer, setAnswer] = useState<{ readonly asked: number; readonly read: RepoRead }>();
+	const [answer, setAnswer] = useState<Answer>();
+	// Its own, not the action's: a superseded read is aborted, and that is no failure to show.
+	const [error, setError] = useState<string>();
 	const [gone, setGone] = useState<readonly Gone[]>([]);
 	const ready = load !== undefined;
 	const ask = useEffectEvent((signal: AbortSignal) => action.overlap((ctx) => load!(withAbortSignal(signal, ctx))));
@@ -33,7 +39,13 @@ export function useRepo(load: ((ctx: Context) => Promise<RepoRead>) | undefined)
 		if (!ready) return;
 		const superseded = new AbortController();
 		void ask(superseded.signal).then((result) => {
-			if (!superseded.signal.aborted && result.kind === "done") setAnswer({ asked, read: result.value });
+			if (superseded.signal.aborted) return;
+			if (result.kind === "failed") return setError(result.error);
+			const read = result.value;
+			setError(undefined);
+			setAnswer((now) =>
+				read.kind === "failed" && now?.read.kind === "ready" ? { ...now, problem: read.details } : { asked, read },
+			);
 		});
 		return () => superseded.abort();
 	}, [ready, asked]);
@@ -61,5 +73,5 @@ export function useRepo(load: ((ctx: Context) => Promise<RepoRead>) | undefined)
 		},
 		[asked, refresh],
 	);
-	return { read, error: action.error, reading: action.pending, refresh, remove };
+	return { read, problem: answer?.problem, error, reading: action.pending, refresh, remove };
 }

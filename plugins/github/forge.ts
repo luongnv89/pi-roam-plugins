@@ -293,20 +293,39 @@ export function clean(said: string): string {
 }
 
 const TAGS =
-	/<\/?(details|summary|br|hr|img|picture|source|video|p|div|span|a|b|i|em|strong|sub|sup|code|pre|kbd|blockquote|center|table|thead|tbody|tr|td|th|ul|ol|li|h[1-6])\b[^>]*>/gi;
+	/<\/?(details|summary|br|hr|img|picture|source|video|p|div|span|a|b|i|em|strong|sub|sup|code|pre|kbd|blockquote|center|table|thead|tbody|tr|td|th|ul|ol|li|h[1-6])\b[^<>]*>/gi;
 
-/** The start of a description as one line of prose: no template comments, headings, code, images or marks. */
+/** As much of a description as is read: anyone may write a long one, and its start is all that shows. */
+const READ_MAX = 4_000;
+
+/** `said` with every span from `open` to `close` a space; one never closed goes to the end, as on the site. */
+function without(said: string, open: string, close: string): string {
+	const kept: string[] = [];
+	let at = 0;
+	for (;;) {
+		const start = said.indexOf(open, at);
+		if (start === -1) return [...kept, said.slice(at)].join(" ");
+		kept.push(said.slice(at, start));
+		const end = said.indexOf(close, start + open.length);
+		if (end === -1) return kept.join(" ");
+		at = end + close.length;
+	}
+}
+
+/**
+ * The start of a description as one line of prose: no template comments, headings, code, images or marks. It runs on the
+ * server on what strangers wrote, so no pattern may backtrack over a long run: none repeats two parts that take the same
+ * characters, those at a line's start stay on their line, and links are bounded.
+ */
 export function plain(markdown: string): string {
 	return clean(
-		markdown
-			.replace(/<!--[\s\S]*?-->/g, " ")
-			.replace(/```[\s\S]*?```/g, " ")
-			.replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-			.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+		without(without(markdown.slice(0, READ_MAX), "<!--", "-->"), "```", "```")
+			.replace(/!\[[^\]]{0,500}\]\([^)]{0,1000}\)/g, " ")
+			.replace(/\[([^[\]]*)\]\([^)]{0,1000}\)/g, "$1")
 			.replace(TAGS, " ")
-			.replace(/^\s{0,3}#{1,6}\s.*$/gm, " ")
-			.replace(/^\s*[-=|: ]{3,}\s*$/gm, " ")
-			.replace(/^\s*(>\s?|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/gm, "")
+			.replace(/^[ \t]{0,3}#{1,6}(?:[ \t].*)?$/gm, " ")
+			.replace(/^[-=|: \t]{3,}$/gm, " ")
+			.replace(/^[ \t]*(?:>[ \t]?|[-*+](?:[ \t]+|$)(?:\[[ xX]\](?:[ \t]+|$))?|\d+[.)](?:[ \t]+|$))/gm, "")
 			.replace(/\*+|__|~~|`|\|/g, ""),
 	)
 		.replace(/\s+/g, " ")

@@ -67,15 +67,6 @@
 	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
 }
 
-.table td[data-old] {
-	opacity: 0.6;
-}
-
-.name[data-usual],
-.lineName[data-usual] {
-	color: var(--semantic-color-text-link);
-}
-
 .here {
 	display: inline-block;
 	color: var(--semantic-color-text-positive);
@@ -212,10 +203,16 @@
 	min-inline-size: 4.5em;
 }
 
+/* A long name is cut, never the marks after it. */
 .lineName {
-	overflow: hidden;
+	display: flex;
 	flex: 1;
+	gap: 0.4em;
 	min-inline-size: 0;
+}
+
+.lineText {
+	overflow: hidden;
 	text-overflow: ellipsis;
 }
 

@@ -1,4 +1,5 @@
-/* The GitHub pane: a head, a bar of controls, and the list under them, the whole scrolling in its side view. */
+/* The GitHub pane: a head, a bar of controls and what the last act did, and the list scrolling under them. Only where
+ * the view is too short for that and a few rows does the whole scroll. */
 .pane {
 	display: flex;
 	flex: 1 1 0;
@@ -59,12 +60,16 @@
 	overflow-wrap: anywhere;
 }
 
+/* Out of the flow while empty, so it takes no gap, but still there: a screen reader reads out only what changes in a
+ * line it already knows. */
 .said:empty {
-	display: none;
+	position: absolute;
 }
 
 .list {
-	flex: none;
+	flex: 1 1 0;
+	overflow-y: auto;
+	min-block-size: 10rem;
 	padding: 0;
 	margin: 0;
 	list-style: none;

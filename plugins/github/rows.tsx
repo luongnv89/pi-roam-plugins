@@ -17,10 +17,13 @@ import { AfterMergePreference, type List } from "./preferences.ts";
 type RowProps = {
 	readonly at: Location;
 	readonly panel: Held<typeof Panel, readonly []>["plain"];
-	/** Another act is out. */
+	/** An act is out: the buttons wait, keeping the focus. */
 	readonly busy: boolean;
+	/** The act that is out was started from this row. */
+	readonly starting: boolean;
 	readonly onSaid: (said: Said) => void;
 	readonly refresh: () => void;
+	/** Takes the row out and the focus on. */
 	readonly remove: (list: List, number: number) => void;
 };
 
@@ -42,6 +45,7 @@ export function PullRow({
 	at,
 	panel,
 	busy,
+	starting,
 	onSaid,
 	refresh,
 	remove,
@@ -63,8 +67,10 @@ export function PullRow({
 							data-github-review={number}
 							density="compact"
 							disabled={busy}
+							focusableWhenDisabled
 							hierarchy="secondary"
 							onClick={onReview}
+							pending={starting}
 						>
 							{t("act", reviewLabel, ref)}
 						</Button>
@@ -89,7 +95,13 @@ export function PullRow({
 						}
 						title={t("mergeTitle", ref)}
 						trigger={
-							<Button data-github-merge={number} density="compact" disabled={busy} hierarchy="secondary">
+							<Button
+								data-github-merge={number}
+								density="compact"
+								disabled={busy}
+								focusableWhenDisabled
+								hierarchy="secondary"
+							>
 								{t("act", t("merge"), ref)}
 							</Button>
 						}
@@ -118,6 +130,7 @@ export function IssueRow({
 	at,
 	panel,
 	busy,
+	starting,
 	onSaid,
 	remove,
 }: RowProps & {
@@ -139,8 +152,10 @@ export function IssueRow({
 								data-github-resolve={number}
 								density="compact"
 								disabled={busy}
+								focusableWhenDisabled
 								hierarchy="secondary"
 								onClick={onResolve}
+								pending={starting}
 							>
 								{t("act", resolveLabel, ref)}
 							</Button>
@@ -156,7 +171,13 @@ export function IssueRow({
 							text={t("closeText")}
 							title={t("closeTitle", ref)}
 							trigger={
-								<Button data-github-close={number} density="compact" disabled={busy} hierarchy="secondary">
+								<Button
+									data-github-close={number}
+									density="compact"
+									disabled={busy}
+									focusableWhenDisabled
+									hierarchy="secondary"
+								>
 									{t("act", t("close"), ref)}
 								</Button>
 							}

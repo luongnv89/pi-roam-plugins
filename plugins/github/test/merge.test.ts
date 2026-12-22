@@ -18,6 +18,8 @@ let asked: string[][];
 let state: string;
 let repo: Record<string, unknown>;
 let pull: Record<string, unknown>;
+/** Open pull requests into the merged branch, as gh lists them; `undefined`: gh fails. */
+let onTop: { number: number }[] | undefined;
 
 const git = (cwd: string, ...args: string[]) =>
 	execFileSync("git", ["-c", "user.name=T", "-c", "user.email=t@t.test", "-c", "commit.gpgsign=false", ...args], {
@@ -39,6 +41,8 @@ const run: Run = async (program, args) => {
 			return ok(repo);
 		case "pr view":
 			return ok({ ...pull, state });
+		case "pr list":
+			return onTop === undefined ? { code: 1, stdout: "", stderr: "HTTP 502" } : ok(onTop);
 		case "pr merge": {
 			if (args.includes("--match-head-commit") && !args.includes(head))
 				return { code: 1, stdout: "", stderr: "Head branch was modified. Review and try the merge again." };
@@ -51,10 +55,30 @@ const run: Run = async (program, args) => {
 			return ok({});
 		}
 		default:
+			if (!args.includes("DELETE")) {
+				assert.equal(args.at(-1), "repos/acme/app/git/ref/heads/fix");
+				const tip = remoteTip();
+				return tip === ""
+					? { code: 1, stdout: '{"message":"Not Found"}', stderr: "gh: Not Found (HTTP 404)" }
+					: ok({ ref: "refs/heads/fix", object: { type: "commit", sha: tip } });
+			}
 			git(join(root, "site"), "push", "origin", "--delete", "fix");
 			return ok({});
 	}
 };
+
+/** The merged branch's newest commit on the site; `""`: it is gone. */
+const remoteTip = () => git(root, "ls-remote", "origin.git", "refs/heads/fix").split("\t")[0]!;
+
+/** Someone else pushes a commit to the branch. */
+function moveOn(): void {
+	const site = join(root, "site");
+	git(site, "fetch");
+	git(site, "switch", "fix");
+	git(site, "commit", "--allow-empty", "-m", "More");
+	git(site, "push", "origin", "fix");
+	git(site, "switch", "main");
+}
 
 beforeEach(() => {
 	root = realpathSync(mkdtempSync(join(tmpdir(), "github-merge-")));
@@ -72,6 +96,7 @@ beforeEach(() => {
 	git(root, "clone", "origin.git", "site");
 	asked = [];
 	state = "OPEN";
+	onTop = [];
 	repo = {
 		nameWithOwner: "acme/app",
 		url: "https://github.com/acme/app",
@@ -137,6 +162,80 @@ it("does nothing after a merge that keeps the branch, or one still waiting", asy
 	});
 });
 
+it("does nothing for a pull request someone else merged, whatever its branch holds by now", async () => {
+	state = "MERGED";
+	moveOn();
+	const tip = remoteTip();
+	assert.notEqual(tip, head);
+	assert.deepEqual(await merge(), {
+		state: "merged",
+		steps: ["it was already merged, so nothing else was done"],
+		failed: false,
+	});
+	assert.ok(
+		asked.every(([, verb]) => verb === "view"),
+		"nothing but reads",
+	);
+	assert.equal(remoteTip(), tip);
+	assert.equal(git(clone, "branch", "--show-current"), "fix");
+});
+
+it("refuses one that is closed, or that the site says nothing of", async () => {
+	state = "CLOSED";
+	await assert.rejects(merge(), /not merged: it's closed/);
+	state = "";
+	await assert.rejects(merge(), /gh didn't say whether it's open/);
+	assert.ok(!asked.some(([, verb]) => verb === "merge"));
+});
+
+it("keeps a branch on the site with commits that didn't merge", async () => {
+	// Merged by someone else, and moved on, after gh said it was open.
+	const raced: Run = async (program, args, ctx) => {
+		if (args[1] === "merge") {
+			await run(program, args, ctx);
+			moveOn();
+		}
+		return run(program, args, ctx);
+	};
+	const { steps } = await mergePull({ forge: FORGES.github, number: 1, head, after: "delete" }, raced, context);
+	assert.equal(steps[0], "kept the branch fix: its tip isn't the commit that merged");
+	assert.notEqual(remoteTip(), "");
+	assert.ok(!asked.some((args) => args.includes("DELETE")));
+});
+
+it("says a branch the site already deleted is gone", async () => {
+	const deleting: Run = async (program, args, ctx) => {
+		const ran = await run(program, args, ctx);
+		if (args[1] === "merge") git(join(root, "site"), "push", "origin", "--delete", "fix");
+		return ran;
+	};
+	const { steps, failed } = await mergePull(
+		{ forge: FORGES.github, number: 1, head, after: "delete" },
+		deleting,
+		context,
+	);
+	assert.deepEqual([steps[0], failed], ["the branch fix was already deleted", false]);
+});
+
+it("keeps a branch another open pull request merges into, or may", async () => {
+	onTop = [{ number: 2 }];
+	assert.equal((await merge()).steps[0], "kept the branch fix: #2 merges into it");
+	assert.deepEqual(
+		asked.find(([, verb]) => verb === "list"),
+		["pr", "list", "--base", "fix", "--state", "open", "--limit", "1", "--json", "number"],
+	);
+	assert.equal(remoteTip(), head);
+});
+
+it("keeps a branch while gh can't say what merges into it", async () => {
+	onTop = undefined;
+	assert.equal(
+		(await merge()).steps[0],
+		"kept the branch fix: gh didn't say whether another pull request merges into it",
+	);
+	assert.equal(remoteTip(), head);
+});
+
 it("refuses a repository that allows no merge method", async () => {
 	repo = { ...repo, squashMergeAllowed: false };
 	await assert.rejects(merge());
@@ -168,5 +267,34 @@ it("asks GitLab to delete the branch itself", () => {
 		"--remove-source-branch",
 		"--sha",
 		head,
+	]);
+});
+
+it("never asks GitLab to delete a fork's branch, and says it stays", async () => {
+	const mergeOf = async (source: number | undefined) => {
+		const asked: (readonly string[])[] = [];
+		const glab: Run = async (program, args, ctx) => {
+			if (program === "git") return run(program, args, ctx);
+			asked.push(args);
+			const said =
+				args[0] === "repo"
+					? { path_with_namespace: "acme/app", web_url: "https://gitlab.com/acme/app", default_branch: "main" }
+					: {
+							source_branch: "theirs",
+							target_branch: "main",
+							source_project_id: source,
+							target_project_id: 1,
+							state: asked.some(([, verb]) => verb === "merge") ? "merged" : "opened",
+						};
+			return { code: 0, stdout: JSON.stringify(said), stderr: "" };
+		};
+		const { steps } = await mergePull({ forge: FORGES.gitlab, number: 3, head, after: "delete" }, glab, context);
+		return [asked.find(([, verb]) => verb === "merge")!.includes("--remove-source-branch"), steps];
+	};
+	assert.deepEqual(await mergeOf(1), [true, []]);
+	assert.deepEqual(await mergeOf(2), [false, ["kept the branch theirs: it's in a fork"]]);
+	assert.deepEqual(await mergeOf(undefined), [
+		false,
+		["kept the branch theirs: glab didn't say whether it's in a fork"],
 	]);
 });
