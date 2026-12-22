@@ -16,10 +16,11 @@ It installs every plugin here; turn off the ones you don't want on the same page
 
 ```sh
 npm install --ignore-scripts
+pre-commit install      # the hooks: format, lint, types, tests; the browser tests on push
 npm run format
 npm run check
 npm test
-PI_ROAM_BROWSER_TESTS=1 CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm test
+npm run test:browser    # with the browser tests, on your Chrome or Chromium
 ```
 
 Install your clone's folder as the source, and choose **Apply** on the Plugins page after an edit.

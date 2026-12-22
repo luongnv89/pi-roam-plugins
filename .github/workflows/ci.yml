@@ -1,0 +1,68 @@
+name: CI
+
+# Private repository: pull requests only, one job. The hooks run everything locally; this proves they were not bypassed.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  hooks:
+    name: Verify hooks were not bypassed
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Public: a free parallel leg per hook stage. Private: one billed leg, commit stage first.
+        stages: ${{ fromJSON(github.event.repository.visibility == 'public' && '["pre-commit", "pre-push"]' || '["pre-commit pre-push"]') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # --from-ref needs the base commit; blobless keeps the full history cheap.
+          fetch-depth: 0
+          filter: blob:none
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ env.pythonLocation }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      # A pull request must not loosen the rules that judge it: when it changes the hooks, the base branch's run first.
+      - name: Re-run the base branch's hooks if the PR changes them
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          export GIT_NO_REPLACE_OBJECTS=1
+          pip install pre-commit
+          gate="$RUNNER_TEMP/base-hook-gate.py"
+          git show "$BASE:scripts/base-hook-gate.py" > "$gate" 2>/dev/null || cp scripts/base-hook-gate.py "$gate"
+          python "$gate" --base "$BASE" ${{ matrix.stages || 'pre-commit pre-push' }}
+
+      - name: Run the hook stage(s) over the PR diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          pip install pre-commit
+          for stage in ${{ matrix.stages || 'pre-commit pre-push' }}; do
+            pre-commit run --hook-stage "$stage" --from-ref "$BASE" --to-ref HEAD
+          done
