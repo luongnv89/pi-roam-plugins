@@ -52,4 +52,5 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 - **On the server** (`server.ts`): `MccUsage`, for owners only, since the accounts are theirs. `mcc.ts` shares one reading
   among all pages and runs one live lookup at a time, only when asked. It runs on the device Pi runs on.
 - **The device's load** (`load.ts`, `system.ts`) and Claude Code's state (`status.ts`) are shared readings too.
-- **On the page**: `sidebar.tsx` is a group of the coding rail, `pane.tsx` a side view of a session.
+- **On the page**: `sidebar.tsx` is a group of the coding rail, `pane.tsx` a side view of a session; both draw `table.tsx`
+  and `device.tsx`. A session's view tells the sidebar which conversation is on the page, for the ► mark.

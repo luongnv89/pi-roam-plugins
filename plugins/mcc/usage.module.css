@@ -1,4 +1,4 @@
-/* The usage panel and the sidebar's accounts. */
+/* The usage panel and the sidebar's accounts, drawn alike. */
 .pane {
 	display: flex;
 	flex: 1 1 0;
@@ -12,12 +12,31 @@
 	font-variant-numeric: tabular-nums;
 }
 
+.section {
+	display: flex;
+	flex-direction: column;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-small);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
 .head {
 	display: flex;
 	flex: none;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.section .head {
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+
+.title {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
 }
 
 .tools {
@@ -28,70 +47,8 @@
 	margin-inline-start: auto;
 }
 
-.note,
-.quiet,
-.old,
-.left {
+.quiet {
 	color: var(--semantic-color-text-secondary);
-}
-
-.old,
-.left {
-	font: var(--semantic-typography-ui-tertiary);
-}
-
-.table {
-	flex: none;
-	border-collapse: collapse;
-	inline-size: 100%;
-	text-align: start;
-	white-space: nowrap;
-}
-
-.table :is(th, td) {
-	padding-block: var(--semantic-dimension-space-padding-xx-small);
-	padding-inline: 0 var(--semantic-dimension-space-padding-medium);
-	text-align: start;
-}
-
-.table thead th {
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
-}
-
-.table tbody th {
-	font-weight: inherit;
-}
-
-.table tbody tr {
-	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
-}
-
-.here {
-	display: inline-block;
-	color: var(--semantic-color-text-positive);
-	inline-size: 1.2em;
-}
-
-.limit {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-
-.bar {
-	overflow: hidden;
-	flex: none;
-	border-radius: var(--semantic-dimension-radius-full);
-	background-color: var(--semantic-color-background-fill-secondary);
-	block-size: 0.5em;
-	inline-size: clamp(2rem, 9cqi, 8rem);
-}
-
-.bar > span {
-	display: block;
-	background-color: currentcolor;
-	block-size: 100%;
 }
 
 .trouble {
@@ -100,7 +57,28 @@
 	overflow-wrap: anywhere;
 }
 
+/* `cpu 36% · mem 78% · …`, and a line between it and the accounts. */
 .load {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	padding-block-end: var(--semantic-dimension-space-padding-x-small);
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	white-space: nowrap;
+}
+
+.section .load {
+	margin-block-end: var(--semantic-dimension-space-padding-x-small);
+}
+
+.load > :not(:last-child)::after {
+	content: "·";
+	margin-inline: 0.25em;
+}
+
+.loadDetails {
 	display: flex;
 	flex: none;
 	flex-wrap: wrap;
@@ -110,17 +88,146 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.load > div {
+.loadDetails > div {
 	display: flex;
 	gap: 0.5em;
 }
 
-.load dt {
+.loadDetails dt {
 	color: var(--semantic-color-text-secondary);
 }
 
-.load dd {
+.loadDetails dd {
 	margin: 0;
+}
+
+.accounts,
+.details {
+	flex: none;
+	border-collapse: collapse;
+	text-align: start;
+	white-space: nowrap;
+}
+
+:is(.accounts, .details) :is(th, td) {
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	padding-inline: 0;
+	text-align: start;
+}
+
+:is(.accounts, .details) tbody th {
+	font-weight: inherit;
+}
+
+.details :is(th, td):not(:last-child) {
+	padding-inline-end: var(--semantic-dimension-space-padding-medium);
+}
+
+.accounts {
+	align-self: flex-start;
+}
+
+.accounts tbody :is(th, td):not(:last-child) {
+	padding-inline-end: 1.25em;
+}
+
+.accounts tbody .number {
+	position: relative;
+	padding-inline: 1.1em 0.6em;
+	color: var(--semantic-color-text-secondary);
+	text-align: end;
+}
+
+.accounts tbody .percent {
+	padding-inline-end: 0.6em;
+	text-align: end;
+}
+
+.here {
+	color: var(--semantic-color-text-positive);
+}
+
+.number > .here {
+	position: absolute;
+	inset-inline-start: 0;
+}
+
+/* In the sidebar the lines take its width, a long name is cut (never the mark after it), and ► stands in the margin. */
+.accounts[data-brief] {
+	align-self: stretch;
+	inline-size: 100%;
+}
+
+.accounts[data-brief] tbody .number {
+	padding-inline: 0 0.5em;
+}
+
+.accounts[data-brief] .number > .here {
+	inset-inline-start: -1.1em;
+}
+
+.accounts[data-brief] tbody th {
+	inline-size: 100%;
+	max-inline-size: 0;
+}
+
+.accounts[data-brief] tbody :is(th, td):not(.number, .percent, :last-child) {
+	padding-inline-end: 0.75em;
+}
+
+.accounts[data-brief] tbody .percent {
+	padding-inline-end: 0.5em;
+}
+
+.name {
+	display: flex;
+	gap: 0.4em;
+}
+
+.nameWords {
+	position: relative;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.nameWords[data-usual] {
+	color: var(--semantic-color-text-information);
+}
+
+.details {
+	inline-size: 100%;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Narrower, only the two limits: the details have the rest. */
+@container (inline-size < 32rem) {
+	.extra {
+		display: none;
+	}
+}
+
+.details thead th {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.details tbody tr {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.mark {
+	display: inline-block;
+	inline-size: 1.2em;
+}
+
+.hidden {
+	position: absolute;
+	overflow: hidden;
+	clip-path: inset(50%);
+	block-size: 1px;
+	inline-size: 1px;
+	white-space: nowrap;
 }
 
 :is(.pane, .section) [data-level="good"] {
@@ -135,85 +242,17 @@
 	color: var(--semantic-color-text-negative);
 }
 
-:is(.pane, .section) [data-level="quiet"] {
+:is(.pane, .section) [data-level="quiet"],
+[data-unit="minutes"] {
 	color: var(--semantic-color-text-secondary);
 }
 
-/* Narrower, the bars go first: each percent stands beside its own. */
-@container (inline-size < 34rem) {
-	.bar {
-		display: none;
-	}
+[data-unit="days"] {
+	color: var(--semantic-color-text-code-type);
 }
 
-@container (inline-size < 24rem) {
-	.table :is(th, td) {
-		padding-inline-end: var(--semantic-dimension-space-padding-small);
-	}
-
-	.left {
-		display: none;
-	}
-}
-
-.section {
-	display: flex;
-	flex-direction: column;
-	padding-block: var(--semantic-dimension-space-padding-small);
-	padding-inline: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-large);
-	font: var(--semantic-typography-ui-tertiary);
-	font-variant-numeric: tabular-nums;
-}
-
-.sectionHead {
-	display: flex;
-	white-space: nowrap;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-
-.sectionTitle {
-	overflow: hidden;
-	flex: 1;
-	min-inline-size: 0;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-secondary);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.accounts {
-	padding: 0;
-	margin: 0;
-	list-style: none;
-}
-
-.accounts li {
-	display: flex;
-	gap: var(--semantic-dimension-space-gap-small);
-	padding-block: var(--semantic-dimension-space-padding-xx-small);
-	white-space: nowrap;
-}
-
-.accounts li > :nth-child(2):not(:last-child) {
-	min-inline-size: 4.5em;
-}
-
-.accounts li > :last-child {
-	min-inline-size: 4.5em;
-}
-
-/* A long name is cut, never the marks after it. */
-.lineName {
-	display: flex;
-	flex: 1;
-	gap: 0.4em;
-	min-inline-size: 0;
-}
-
-.lineText {
-	overflow: hidden;
-	text-overflow: ellipsis;
+[data-unit="hours"] {
+	color: var(--semantic-color-text-information);
 }
 
 /* On a phone the view reaches the screen's edges. */

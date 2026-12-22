@@ -1,6 +1,8 @@
 // The page contract: the side entry's token, so another part of the page can open the panel beside a conversation, and
 // what the plugin's own parts share.
 
+import type { SessionId } from "@earendil-works/pi-roam/v1";
+import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { plugin } from "@earendil-works/pi-roam/v1/web";
 import type { Usage } from "./contract.ts";
 
@@ -12,3 +14,9 @@ export const UsagePaneToken = mccWeb.sidePart<undefined>("pane");
 export const Refreshed = mccWeb.pageSlot<{ readonly at: number; readonly usage: Usage } | null>("refreshed", {
 	initial: null,
 });
+
+/** The conversation on the page, for the sidebar, which isn't told; `null`: none. */
+export const OnPage = mccWeb.pageSlot<{ readonly session: SessionId; readonly conversation: ConversationKey } | null>(
+	"on-page",
+	{ initial: null },
+);

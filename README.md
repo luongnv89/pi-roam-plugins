@@ -69,10 +69,10 @@ part** in a session can have the agent run commands on this machine as you; choo
 To go through a server of yours instead, see [A server elsewhere, over SSH](plugins/own-server/README.md#a-server-elsewhere-over-ssh).
 Press **Stop** before you remove the plugin: it can't take the address away once removed.
 
-### Open GitHub and Claude usage
+### Open GitHub and mcc usage
 
-Both are views of a session: press **+** beside its tabs and choose **GitHub** or **Claude usage**. GitHub needs `gh` or
-`glab`, signed in; Claude usage needs `mcc`. The accounts also stand in the sidebar, for owners of the Pi.
+Both are views of a session: press **+** beside its tabs and choose **GitHub** or **mcc usage**. GitHub needs `gh` or
+`glab`, signed in; mcc usage needs `mcc`. The accounts also stand in the sidebar, for owners of the Pi.
 
 ## Installation options
 

@@ -187,54 +187,76 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	const { path } = await setUp(server, page.as);
 	await page.open(path);
 
-	await browser.wait(says('[data-mcc-line="work"]', "25%"));
-	await browser.wait(says('[data-mcc-line="work"]', "84%!"));
+	// `N name 5h% left week% left`, in the sidebar, with ► at the account of the open session's folder.
+	const side = (name: string) => `[data-mcc-sidebar] [data-mcc-account="${name}"]`;
+	const pane = (name: string) => `[data-mcc] [data-mcc-account="${name}"]`;
+	const line = (row: string) =>
+		browser.evaluate<string>(
+			`[...document.querySelector(${JSON.stringify(row)}).children].map((cell) => cell.textContent.trim()).join("|")`,
+		);
+	await browser.wait(there(`${side("work")} [data-mcc-here]`));
+	assert.match(await line(side("work")), /^►3\|work\|25%\|1h\d\d\|84%!\|2d\dh$/);
+	assert.match(await line(side("devin")), /^2\|devin\|1d 3%\|\dh\d\d\|54%\|$/);
+	assert.equal(await line(side("api")), "5|api|est. $4.60 9%");
+	assert.equal(await browser.evaluate(there(`${side("default")} [data-mcc-here]`)), false);
+	await browser.wait(there(`${side("old")} [aria-label^="Needs a look"]`));
+	await browser.wait(there('[data-mcc-sidebar] [data-mcc-status="operational"]'));
+	await browser.wait(
+		`/^cpu .+mem .+disk .+net .+io ●$/.test(document.querySelector("[data-mcc-sidebar] [data-mcc-load]")?.textContent)`,
+	);
+	// What the default account's color says, in words.
+	await browser.wait(says(`${side("default")} [data-mcc-default]`, "mcc's default account"));
+	const fits = (selector: string) =>
+		`(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector(${JSON.stringify(selector)}))`;
+	assert.equal(await browser.evaluate(fits("[data-mcc-sidebar]")), true);
+
 	await browser.click("[data-coding-add]");
 	const entry = '[data-coding-add-item="montimage.mcc.pane"]';
 	await browser.wait(there(entry));
 	await browser.settled(entry);
 	await browser.click(entry);
-	await browser.wait(there('[data-mcc-account="work"] [data-mcc-here]'));
-	await browser.wait(there('[data-mcc-status="operational"]'));
-	await browser.wait(there("[data-mcc-load]"));
+	await browser.wait(there(`${pane("work")} [data-mcc-here]`));
+	await browser.wait(there('[data-mcc] [data-mcc-status="operational"]'));
+	await browser.wait(there("[data-mcc] [data-mcc-load]"));
 	await browser.wait(says('[data-mcc-trouble="old"]', "mcc login old"));
-	// What color or a hover alone said: the default account, Devin's day, and a model limit's age.
-	await browser.wait(there('[data-mcc-line="default"] [data-mcc-default][aria-label="mcc\'s default account"]'));
-	await browser.wait(there('[data-mcc-account="default"] [data-mcc-default]'));
-	assert.equal(await browser.evaluate(`document.querySelectorAll("[data-mcc-default]").length`), 2);
-	await browser.wait(says('[data-mcc-account="devin"]', "daily 3%"));
-	await browser.wait(says('[data-mcc-account="work"] td:last-child', "(3h old)"));
-	assert.equal(await browser.evaluate(says('[data-mcc-account="default"]', "old)")), false);
+	// Where it has the room, the panel adds a model's own limit and the age of old numbers.
+	assert.match(await line(pane("work")), /^►3\|work\|25%\|1h\d\d\|84%!\|2d\dh\|Fable 13% \(3h old\)\|$/);
+	assert.equal(await browser.evaluate(says(pane("default"), "old)")), false);
+	await browser.wait(says(pane("api"), "est. $4.60 of $50.00 9%"));
 	await browser.wait(there("[data-composer-field]"));
 	await picture("panel");
 
 	await browser.click("[data-mcc-details]");
 	await browser.wait(there('[data-mcc-table="details"]'));
 	await browser.wait(says('[data-mcc-table="details"] [data-mcc-account="devin"]', "daily "));
+	await browser.wait(says('[data-mcc-load="details"]', "GB"));
+	await browser.wait(says('[data-mcc-table="details"] [data-mcc-account="work"]', "13% (3h old)"));
 	await picture("details");
 	await browser.click("[data-mcc-details]");
-	await browser.click("[data-mcc-refresh]");
-	await browser.wait(says('[data-mcc-account="work"]', "97%!!"));
+	await browser.click("[data-mcc] [data-mcc-refresh]");
+	await browser.wait(says(pane("work"), "97%!!"));
+	await browser.wait(says(side("work"), "97%!!"));
 
 	await browser.click("[data-mcc-fold]");
-	await browser.wait(`!(${there("[data-mcc-line]")})`);
+	await browser.wait(`!(${there("[data-mcc-sidebar] [data-mcc-account]")})`);
 	await browser.wait(says("[data-mcc-sidebar]", "5h 97%!! · wk 84%!"));
 	await picture("folded");
 	await browser.click("[data-mcc-fold]");
-	await browser.wait(there("[data-mcc-line]"));
+	await browser.wait(there("[data-mcc-sidebar] [data-mcc-account]"));
 
 	// A lookup that fails says so in the sidebar too, until one succeeds.
 	renameSync(join(bin, "live.json"), join(bin, "away.json"));
-	await browser.click("[data-mcc-sidebar] button");
+	await browser.click("[data-mcc-sidebar] [data-mcc-refresh]");
 	await browser.wait(says("[data-mcc-sidebar]", "The lookup failed"));
 	await picture("failed");
 	renameSync(join(bin, "away.json"), join(bin, "live.json"));
-	await browser.click("[data-mcc-sidebar] button");
+	await browser.click("[data-mcc-sidebar] [data-mcc-refresh]");
 	await browser.wait(`!(${says("[data-mcc-sidebar]", "The lookup failed")})`);
 
 	await browser.size({ width: 390, height: 844, phone: true });
-	await browser.wait(there('[data-mcc-account="work"]'));
+	await browser.wait(there(pane("work")));
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+	await browser.wait(fits("[data-mcc]"));
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });

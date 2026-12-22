@@ -1,7 +1,7 @@
 # mcc usage
 
 The 5-hour and weekly Claude Code usage of every account [mcc](https://github.com/luongnv89/mcc) manages, always in the
-sidebar, and in full in a panel under the conversation.
+sidebar, and in a panel beside the conversation.
 
 ![The accounts in the sidebar and in the panel](images/panel.png)
 
@@ -16,20 +16,33 @@ mcc 0.6 or newer on the device Pi runs on: in `PATH`, `~/.local/bin`, `~/.cargo/
 
 ## Use
 
-**In the sidebar**, each account shows its two percents, the least used week first. `!` marks 80% or more, `!!` 95% or
-more, ⚠ an account that needs a look, ★ mcc's default account. Devin's limit is a daily one (`1d`). Fold it to one line with the highest percents, or turn it off in your settings →
-Preferences → Claude usage.
+It shows the same lines in the sidebar and in a session's panel, the least used week first:
 
-**In a session**, press **+** beside its tabs and choose **Claude usage** for the panel:
+```text
+mcc usage ●        updated 1m ago  ↻
+cpu 36% · mem 78% · disk 95% · net ● · io ●
+─────────────────────────────────────────
+  1 personal    0%  52m     5%  3d17h
+► 2 work       15%  2m      5%  6d16h
+  3 spare       8%  2h42   83%! 13h52
+```
 
-- the bars, the time until each limit starts over, and the weekly limits of single models, with their age once they are
-  more than an hour old: only **↻** reads them;
-- **►** at the account `mcc run` would start in the session's folder, when a project default is set there or above;
-- the spend of API-key profiles against their budget, and Devin's daily limit and overage balance;
-- the command that fixes a login that has ended or ends soon;
-- **Details**: when each account was last used, when its login ends, how old its numbers are and when its limits reset;
-- Claude Code's own state, from [status.claude.com](https://status.claude.com);
-- the device's processor, memory, disk space, network and disk speed.
+- Each account has its 5-hour percent and the time until that limit starts over, then the same for the week. `!` marks
+  80% or more, `!!` 95% or more. Devin's first limit is a daily one, marked `1d`; an API key has its spend instead.
+- **►** is the account `mcc run` would start in the session's folder, when a project default is set there or above. mcc's
+  default account has its name in blue. **⚠** marks an account that needs a look.
+- **●** after the title is Claude Code's own state, from [status.claude.com](https://status.claude.com). `net` and `io`
+  say whether the device is on a network and whether its disks are busy. Hold the pointer over a figure for more.
+
+**In the sidebar**, fold it to one line with the highest percents, or turn it off in your settings → Preferences → mcc
+usage.
+
+**In a session**, press **+** beside its tabs and choose **mcc usage** for the panel. It also has:
+
+- the command that fixes a login that has ended or ends soon, and Devin's overage balance;
+- in a wide panel, the weekly limits of single models, and how old numbers are once that is more than an hour;
+- **Details**: the same limits, when each account was last used, when its login ends, how old its numbers are and when its
+  limits reset, and the device's memory, disk space and speeds in full. Only **↻** reads the limits of single models.
 
 **↻** looks every account up now (`mcc usage --all`), which sends each account's login to Anthropic. It never runs by
 itself: between presses the numbers are the ones mcc saved, read every 30 seconds.

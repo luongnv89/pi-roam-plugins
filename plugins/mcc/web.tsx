@@ -16,7 +16,7 @@ import { messages } from "./messages.ts";
 import { UsagePane } from "./pane.tsx";
 import { mccPlugin } from "./plugin.ts";
 import { SHOWN, SidebarPreference } from "./preference.ts";
-import { UsageSection } from "./sidebar.tsx";
+import { TellSidebar, UsageSection } from "./sidebar.tsx";
 
 /** After the places (50). */
 const LAST = 90;
@@ -28,7 +28,8 @@ export default defineFacet((_host, self) => {
 			title: messages.message("title"),
 			icon: MonitoringIcon,
 			component: UsagePane,
-			placement: "below",
+			// It has no commands: this is what a session's view mounts whether the entry is open or not.
+			commands: TellSidebar,
 		}),
 	]);
 	self.contribute(CodingRailSections, [

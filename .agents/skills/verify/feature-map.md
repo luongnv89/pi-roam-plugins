@@ -56,14 +56,14 @@ A skipped test makes its rows UNVERIFIED.
 
 | ID | Feature | How to reach | Action | Expected result | Mutates | Source |
 |---|---|---|---|---|---|---|
-| F29 | Accounts in the sidebar | `[data-mcc-sidebar]` | read the browser test; look at `mcc-panel.png` and `mcc-folded.png` | `✔ shows the accounts in the sidebar and in the panel`; five accounts with their percents (`84%!` marked) under the places, ★ at `default`; folded, one line with the highest | no | plugins/mcc/test/panel.test.ts, plugins/mcc/sidebar.tsx |
-| F30 | The panel | a session's **+** → Claude usage | look at `mcc-panel.png` | bars, percents and the time left for each account, ★ at `default`, ► at `work`, `daily` before devin's first limit, `(3h old)` after `work`'s model limit, the API key's spend, `mcc login old`, Claude Code's state, and the device's load | no | plugins/mcc/pane.tsx, plugins/mcc/table.tsx |
-| F31 | Details | `[data-mcc-details]` | look at `mcc-details.png` | when each was last used, its login's end, its numbers' age and the reset times, devin's first one marked `daily` | no | plugins/mcc/table.tsx |
+| F29 | Accounts in the sidebar | `[data-mcc-sidebar]` | read the browser test; look at `mcc-panel.png` and `mcc-folded.png` | `✔ shows the accounts in the sidebar and in the panel`; five numbered accounts under the places, each on one line with both percents (`84%!` marked) and the times left, ► at `work`, `default` in blue, `1d` before devin's first limit, under Claude Code's state and the device's load on one line; folded, one line with the highest | no | plugins/mcc/test/panel.test.ts, plugins/mcc/sidebar.tsx |
+| F30 | The panel | a session's **+** → mcc usage | look at `mcc-panel.png` | the sidebar's lines again, the API key's spend against its budget, and `mcc login old` | no | plugins/mcc/pane.tsx, plugins/mcc/table.tsx, plugins/mcc/device.tsx |
+| F31 | Details | `[data-mcc-details]` | look at `mcc-details.png` | `work`'s model limit with `(3h old)`, when each was last used, its login's end, its numbers' age and the reset times, devin's first one marked `daily` | no | plugins/mcc/table.tsx |
 | F32 | A live lookup only when asked | `[data-mcc-refresh]` | read the tests | the test of F29 (`97%!!` after the press), and `✔ asks mcc once for pages asking together, and looks accounts up only when told to` | no | plugins/mcc/mcc.ts |
 | F38 | A failed lookup is said, and forgotten once numbers are newer | `[data-mcc-sidebar]` | read the tests; look at `mcc-failed.png` | the test of F29, and `✔ forgets a failure once mcc has newer numbers`; the picture says `The lookup failed` over the sidebar's accounts | no | plugins/mcc/sidebar.tsx, plugins/mcc/mcc.ts |
 | F33 | The owner's alone | someone else signed in | read the test | `✔ answers the owner, and nobody else` | no | plugins/mcc/server.ts |
 | F34 | Without mcc | mcc not installed | read the test | `✔ leaves the sidebar as it is without mcc` | no | plugins/mcc/sidebar.tsx |
-| F35 | On a phone | 390 px wide | look at `mcc-phone.png` | the table inside the screen without its bars, nothing cut | no | plugins/mcc/usage.module.css |
+| F35 | On a phone | 390 px wide | look at `mcc-phone.png` | the lines inside the screen, nothing cut | no | plugins/mcc/usage.module.css |
 
 ## Adding a plugin
 
