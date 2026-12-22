@@ -45,15 +45,17 @@ Each plugin works as soon as it is on. Its README says what it shows and how to 
 | `Dump` | Context zone: Plan, Code, Dump, ExDump or Dead; its tooltip shows the tokens left |
 | `tps` | Average output speed of the current model's recent answers |
 
-CPU and memory are left out in sessions on other machines, and for people who may not use the machine. To turn the
-figures off, open your settings → Preferences → Statusline.
+A line of its own says where the session works: the machine, the project and the folder.
+
+CPU and memory are left out in sessions on other machines, and for people who may not use the machine. To turn it all
+off, the line included, open your settings → Preferences → Statusline.
 
 ### Share your Pi with Own server
 
 Own server shares nothing until you turn it on. It runs on macOS and Linux, and only an owner of the Pi can change it.
 
-1. Connect Tailscale, with MagicDNS and HTTPS certificates on. The page says what is missing.
-2. Open **Global → Own server** and press **Make this machine a server**.
+1. Connect Tailscale, with MagicDNS and HTTPS certificates on.
+2. Open **Global → Own server** and press **Make this machine a server**. The page says what is missing, if anything.
 3. Press **Invite someone** for a link that works for one person, for one day, or **Add my own device** for a one-time
    link that signs another device in as you.
 
