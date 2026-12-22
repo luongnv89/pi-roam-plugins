@@ -56,6 +56,7 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 - **The device's load** (`load.ts`, `system.ts`) and Claude Code's state (`status.ts`) are shared readings too.
 - **On the page**: `sidebar.tsx` is a group of the coding rail, `pane.tsx` a side view of a session; both draw `table.tsx`
   and `device.tsx`. A session's view tells the sidebar which conversation is on the page, for the ► mark.
+- **For the whole Pi** (`everywhere.tsx`): as GitHub's view for a project, the panel is open in every session or in none.
 
 ## Themes
 

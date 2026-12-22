@@ -1,9 +1,9 @@
 // The page contract: the side entry's token, so another part of the page can open the panel beside a conversation, and
 // what the plugin's own parts share.
 
-import type { SessionId } from "@earendil-works/pi-roam/v1";
+import { bool, nul, type SessionId, union } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { plugin } from "@earendil-works/pi-roam/v1/web";
+import { plugin, type SlotValue } from "@earendil-works/pi-roam/v1/web";
 import type { Usage } from "./contract.ts";
 
 const mccWeb = plugin("montimage.mcc");
@@ -20,3 +20,12 @@ export const OnPage = mccWeb.pageSlot<{ readonly session: SessionId; readonly co
 	"on-page",
 	{ initial: null },
 );
+
+/** Whether the panel is open, in every session; `null`: nobody opened or closed it yet. */
+export const PanelShown = mccWeb.pageSlot<boolean | null>("panel-shown", {
+	initial: null,
+	stored: { version: 1, schema: union([bool(), nul()]) },
+});
+
+/** The last answer to each thing asked again and again, so that the panel of the next session shows it at once. */
+export const Polled = mccWeb.pageSlot<SlotValue>("polled", { initial: null });

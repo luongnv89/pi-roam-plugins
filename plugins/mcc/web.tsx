@@ -1,5 +1,5 @@
-// The accounts on the page: under the places in the coding app's sidebar, whole in a side entry of every session's view,
-// and the sidebar's setting in the person's own.
+// The accounts on the page: under the places in the coding app's sidebar, whole in a side entry open in every session's
+// view or in none (`everywhere.tsx`), and the sidebar's setting in the person's own.
 
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { MonitoringIcon, useMessages } from "@earendil-works/pi-roam/v1/web";
@@ -12,11 +12,12 @@ import {
 } from "@earendil-works/pi-roam/v1/web/preferences";
 import { SessionParts, sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
 import { UsagePaneToken } from "./contract.web.ts";
+import { InSession, OpenTab } from "./everywhere.tsx";
 import { messages } from "./messages.ts";
 import { UsagePane } from "./pane.tsx";
 import { mccPlugin } from "./plugin.ts";
 import { SHOWN, SidebarPreference } from "./preference.ts";
-import { TellSidebar, UsageSection } from "./sidebar.tsx";
+import { UsageSection } from "./sidebar.tsx";
 
 /** After the places (50). */
 const LAST = 90;
@@ -28,8 +29,11 @@ export default defineFacet((_host, self) => {
 			title: messages.message("title"),
 			icon: MonitoringIcon,
 			component: UsagePane,
-			// It has no commands: this is what a session's view mounts whether the entry is open or not.
-			commands: TellSidebar,
+			// It has no commands and no name of its own: these are what a session's view mounts with it, and with its tab.
+			commands: InSession,
+			tabName: OpenTab,
+			// No piece of its own; a tab's name asks for a shape.
+			route: { parse: () => ({ value: undefined, inner: [] }), format: () => [] },
 		}),
 	]);
 	self.contribute(CodingRailSections, [

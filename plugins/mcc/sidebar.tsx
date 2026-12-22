@@ -15,7 +15,7 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import type { SideCommandsProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useEffect, useId } from "react";
+import { useId } from "react";
 import { type Account, MccUsage } from "./contract.ts";
 import { OnPage } from "./contract.web.ts";
 import { LoadLine, ServiceMark, ServiceTrouble } from "./device.tsx";
@@ -124,16 +124,4 @@ function Table({ accounts, server }: Shown) {
 function TableOn({ accounts, server, session, conversation }: Shown & Conversation) {
 	const here = useHere(server, session, conversation);
 	return <AccountsTable accounts={accounts} brief here={here} now={Date.now()} />;
-}
-
-/** In every session's view, drawing nothing: tells the sidebar which conversation is on the page. */
-export function TellSidebar({ session, conversation }: SideCommandsProps<undefined>) {
-	const [, setOn] = usePageSlot(OnPage);
-	useEffect(() => {
-		const on = { session, conversation };
-		setOn(on);
-		// Another session's may have come before this one goes.
-		return () => setOn((now) => (now === on ? null : now));
-	}, [session, conversation, setOn]);
-	return null;
 }

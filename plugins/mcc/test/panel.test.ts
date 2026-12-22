@@ -271,6 +271,39 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	assert.deepEqual(browser.errors, []);
 });
 
+it("is open or closed in every session at once", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage(
+		{ plugins: [ROOT], as: machineOwner, viewport: { width: 1360, height: 900, phone: false } },
+		context,
+	);
+	const { browser, server } = page;
+	// Each in a project of its own.
+	const { path: first } = await setUp(server, page.as);
+	const { path: second } = await setUp(server, page.as);
+	const view = '[data-coding-view="side:montimage.mcc.pane"]';
+	await page.open(first);
+	await browser.wait(there("[data-composer-field]"));
+	assert.equal(await browser.evaluate(there(view)), false, "nothing opens by itself");
+	await browser.click("[data-coding-add]");
+	const entry = '[data-coding-add-item="montimage.mcc.pane"]';
+	await browser.wait(there(entry));
+	await browser.settled(entry);
+	await browser.click(entry);
+	await browser.wait(there(`${view} [data-mcc-account="work"]`));
+
+	await page.open(second);
+	await browser.wait(there(`${view} [data-mcc-account="work"]`));
+	assert.equal(await browser.evaluate(`location.pathname.includes("~side")`), false, "the focus stays on the chat");
+	await browser.click('[data-pane-close="side:montimage.mcc.pane"]');
+	await browser.wait(`!(${there(view)})`);
+
+	await page.open(first);
+	await browser.wait(there("[data-composer-field]"));
+	await browser.wait(`!(${there(view)})`);
+	assert.equal(await browser.evaluate(there("[data-mcc-sidebar] [data-mcc-account]")), true, "the sidebar keeps them");
+	assert.deepEqual(browser.errors, []);
+});
+
 it("leaves the sidebar as it is without mcc", { skip: BROWSER_SKIP }, async () => {
 	process.env.MCC_BIN = join(bin, "none");
 	page = await openPage(

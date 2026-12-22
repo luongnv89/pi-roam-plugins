@@ -38,7 +38,8 @@ cpu 36% · mem 78% · disk 95% · net ● · io ●
 **In the sidebar**, fold it to one line with the highest percents, or turn it off in your settings → Preferences → mcc
 usage.
 
-**In a session**, press **+** beside its tabs and choose **mcc usage** for the panel. It also has:
+**In a session**, press **+** beside its tabs and choose **mcc usage** for the panel. It is then open in every
+session of every project, and closing it in one closes it in all; your browser remembers it. It also has:
 
 - the command that fixes a login that has ended or ends soon, and Devin's overage balance;
 - in a wide panel, the weekly limits of single models, and how old numbers are once that is more than an hour;

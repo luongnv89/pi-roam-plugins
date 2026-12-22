@@ -1,23 +1,24 @@
 // The accounts as a page follows them, and other values it asks for again and again: at once, then every so often while
-// the page is visible, one ask at a time; the last answer stays while the next is out.
+// the page is visible, one ask at a time; the last answer stays while the next is out, also from one session to the next.
 
 import { type Context, type SessionId, withAbortSignal } from "@earendil-works/pi-roam/v1";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { type Held, useAction, usePageSlot } from "@earendil-works/pi-roam/v1/web";
+import { type Held, type SlotValue, useAction, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useCallback, useEffect, useEffectEvent } from "react";
 import type { MccUsage, Usage } from "./contract.ts";
-import { Refreshed } from "./contract.web.ts";
+import { Polled, Refreshed } from "./contract.web.ts";
 
 export type Server = Held<typeof MccUsage, readonly []>["plain"];
 
-export function usePolled<T>(
+/** `load`'s last answer, everywhere on the page that asks for the same `subject`. */
+export function usePolled<T extends SlotValue>(
 	subject: string | undefined,
 	every: number,
 	load: (ctx: Context) => Promise<T>,
 ): T | undefined {
 	const { overlap } = useAction();
-	const [answer, setAnswer] = useState<{ readonly subject: string; readonly value: T }>();
+	const [answer, setAnswer] = usePageSlot(Polled, subject);
 	const ask = useEffectEvent((signal: AbortSignal) => overlap((ctx) => load(withAbortSignal(signal, ctx))));
 	useEffect(() => {
 		if (subject === undefined) return;
@@ -29,7 +30,7 @@ export function usePolled<T>(
 			const result = await ask(gone.signal);
 			asking = false;
 			// A failed ask (the server restarting) keeps the last answer.
-			if (!gone.signal.aborted && result.kind === "done") setAnswer({ subject, value: result.value });
+			if (!gone.signal.aborted && result.kind === "done") setAnswer(result.value);
 		};
 		void poll();
 		const timer = setInterval(poll, every);
@@ -39,8 +40,9 @@ export function usePolled<T>(
 			clearInterval(timer);
 			document.removeEventListener("visibilitychange", poll);
 		};
-	}, [subject, every]);
-	return answer !== undefined && answer.subject === subject ? answer.value : undefined;
+	}, [subject, every, setAnswer]);
+	// A subject's answers all come from here, by the one `load` it has.
+	return subject === undefined || answer === null ? undefined : (answer as T);
 }
 
 const READ_MS = 30_000;
@@ -53,7 +55,7 @@ export const STATUS_MS = 60_000;
 export function useHere(server: Server, session: SessionId, conversation?: ConversationKey): string {
 	const where = useConversationLocation(session, conversation);
 	const at = where.kind === "ready" ? where.chosen : null;
-	const subject = at === null ? undefined : `${at.machine}\n${at.folder}`;
+	const subject = at === null ? undefined : `here\n${at.machine}\n${at.folder}`;
 	return usePolled(subject, READ_MS, (ctx) => server.here({ machine: at!.machine, folder: at!.folder }, ctx)) ?? "";
 }
 
