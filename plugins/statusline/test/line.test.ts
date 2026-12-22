@@ -1,0 +1,154 @@
+// On a real server with a session in a project: what each caller is answered, and (when browser tests are
+// asked for: PI_ROAM_BROWSER_TESTS=1 with CHROMIUM_BIN) the line drawn in the coding app, wide, narrow and turned off.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	type FolderPath,
+	type PiRoamPrincipal,
+	type SessionId,
+	sessionOf,
+	until,
+} from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	BROWSER_SKIP,
+	ids,
+	owner as machineOwner,
+	type OpenedPage,
+	openPage,
+	type PagePerson,
+	person,
+	TEST_MODEL_PROVIDER,
+	type TestServer,
+	testModelProvider,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { Status } from "../contract.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+const plugins = [TEST_MODEL_PROVIDER, ROOT];
+
+let root: string;
+
+let folder: FolderPath;
+let t: TestServer | undefined;
+let page: OpenedPage | undefined;
+
+beforeEach(() => {
+	root = realpathSync(mkdtempSync(join(tmpdir(), "statusline-")));
+	folder = ids.folder(join(root, "my-project"));
+	mkdirSync(folder);
+});
+afterEach(async () => {
+	await page?.close(context);
+	await t?.close(context);
+	page = undefined;
+	t = undefined;
+	rmSync(root, { recursive: true, force: true });
+});
+
+/** A session of `owner`'s in a project working in `folder`; its id and this device's. */
+async function startSession(
+	on: TestServer,
+	owner: PagePerson,
+): Promise<{ session: SessionId; machine: MachineId; path: string }> {
+	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => on.host.root(fn, context);
+	const by = { kind: "person", person: owner.person } as const;
+	const project = await asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		return (await makeWorkspace(things, Project, { workspace: pi, name: "Work", input: { folder }, by }, ctx))
+			.workspace;
+	});
+	const provider = await testModelProvider(on, { workspace: project, by: owner, script: ["Hello."] }, context);
+	const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
+	return asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const made = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{ workspace: project, name: "Try", input: { model }, by },
+			ctx,
+		);
+		const device = await ctx.get(OneThing, { kind: ThisDevice.name });
+		const machine = await until(device.thing, (id) => id !== null, within("this device", ctx));
+		const pi = await things.pi({}, ctx);
+		return {
+			session: sessionOf(made.workspace),
+			machine: machine as MachineId,
+			path: `/w/${pi}/${project}/${made.workspace}?app=pi.coding.app`,
+		};
+	});
+}
+
+it("answers the load to who may use the machine, nothing to a stranger", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	await (await t.client(owner, context)).root(async (ctx) => {
+		const status = await ctx.get(Status, { session });
+		const load = await status.system({ machine }, ctx);
+		assert.ok(load !== null && load.memory > 0 && load.memory <= 100 && load.cpu !== undefined);
+	}, context);
+	const stranger = await person(t, { name: "Bo" }, context);
+	await assert.rejects(
+		(await t.client(stranger, context)).root(async (ctx) => {
+			const status = await ctx.get(Status, { session });
+			await status.system({ machine }, ctx);
+		}, context),
+	);
+});
+
+it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const { path } = await startSession(server, page.as);
+	await page.open(path);
+	const has = (name: string, text: string) =>
+		browser.wait(
+			`document.querySelector('[data-statusline-figure="${name}"]')?.textContent.includes(${JSON.stringify(text)})`,
+		);
+	await has("system", "MEM");
+	await has("speed", "-- tps");
+	await browser.type("[data-composer-field] [contenteditable], [data-composer-field] textarea", "Hi");
+	await browser.enter();
+	await browser.wait(`document.body.textContent.includes("Hello.")`);
+	await has("context", "Plan");
+	// As long as names and figures get: still one line, the figures between the pickers and Pi Roam's own.
+	await browser.evaluate(`(() => {
+		const row = document.querySelector("[data-composer-footer]");
+		const set = (from, text) => {
+			const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+			while (walk.nextNode()) if (walk.currentNode.data === from) walk.currentNode.data = text;
+		};
+		set("faux-1", "Claude Opus 5.6 medium");
+		set("$0.00", "$13.35");
+	})()`);
+	assert.equal(
+		await browser.evaluate(`(() => {
+			const row = document.querySelector("[data-composer-footer]");
+			const box = (selector) => row.querySelector(selector).getBoundingClientRect();
+			const [ours, theirs] = [box("[data-statusline]"), box("[data-composer-figures]")];
+			return ours.right <= theirs.left && Math.abs(ours.bottom - theirs.bottom) < 8 && row.scrollWidth <= row.clientWidth;
+		})()`),
+		true,
+	);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "wide.png"));
+	await browser.size({ width: 390, height: 844, phone: true });
+	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+	await browser.wait(
+		`document.querySelector("[data-statusline]").getBoundingClientRect().top >= document.querySelector("[data-composer-figures]").getBoundingClientRect().bottom - 4`,
+	);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "phone.png"));
+});

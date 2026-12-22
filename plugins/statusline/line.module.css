@@ -1,0 +1,67 @@
+/* The figures in the composer's footer row, looking as Pi Roam's own beside them (`plugins/transcript/figures.module.css`).
+ * The footer slot comes first in the row; its last child is Pi Roam's figures. The order puts these between the pickers and
+ * those, on one line: a long model name is cut before the row wraps. */
+.line {
+	display: flex;
+	flex: none;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-gap-small);
+	order: 1;
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	letter-spacing: var(--semantic-typography-ui-tertiary-letter-spacing);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+[data-composer-footer]:has(> * > .line) {
+	flex-wrap: nowrap;
+}
+
+[data-composer-footer]:has(> * > .line) > :last-child {
+	flex: none;
+	order: 2;
+	margin-inline-start: 0;
+}
+
+/* Too narrow for one line (the nearest container, Elanor's composer, unnamed as a module renames names: a phone, a split pane): a line of their own below. */
+@container (inline-size < 44rem) {
+	[data-composer-footer]:has(> * > .line) {
+		flex-wrap: wrap;
+	}
+
+	[data-composer-footer]:has(> * > .line) > :last-child {
+		margin-inline-start: auto;
+	}
+
+	.line {
+		order: 3;
+		flex: 1 0 100%;
+		box-sizing: border-box;
+		padding-inline-start: var(--semantic-dimension-space-control-padding-inline-small);
+		margin-inline-start: 0;
+	}
+}
+
+/* While a phone's keyboard is up the row hides (`plugins/transcript/composer.module.css`), these with it. */
+[data-keyboard-up]:has([data-composer-field]:focus-within) .line {
+	display: none;
+}
+
+.figure {
+	display: inline-flex;
+	gap: 0.4em;
+}
+
+.line [data-level="good"] {
+	color: var(--semantic-color-text-positive);
+}
+
+.line [data-level="warning"] {
+	color: var(--semantic-color-text-warning);
+}
+
+.line [data-level="bad"] {
+	color: var(--semantic-color-text-negative);
+}
