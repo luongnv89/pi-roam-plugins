@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
-import { contextTokens, speedOf, speedText, zoneOf } from "../figures.ts";
+import { contextTokens, loadLevel, speedLevel, speedOf, speedText, zoneOf } from "../figures.ts";
 import { cpuPercent } from "../machine.ts";
 
 const usage = (output: number, totalTokens: number, total = 0) => ({
@@ -73,4 +73,34 @@ it("averages the chosen model's answers by time, with the streaming one", () => 
 it("measures the cpu between two samples", () => {
 	assert.equal(cpuPercent({ idle: 0, total: 0 }, { idle: 25, total: 100 }), 75);
 	assert.equal(cpuPercent({ idle: 5, total: 5 }, { idle: 5, total: 5 }), undefined);
+});
+
+it("estimates a message's images, and blocks the feed emptied by what they held", () => {
+	const content = [
+		{ type: "text", text: "x".repeat(35) },
+		{ type: "image" },
+		{ type: "text", text: "", emptied: { type: "text", chars: 70 } },
+		{ type: "text", text: "", emptied: { type: "image" } },
+	];
+	// (35 + 4800 + 70 + 4800) characters, 3.5 a token.
+	assert.equal(contextTokens({ entries: [entry(1, [{ role: "user", content }])] }), 2773);
+});
+
+it("estimates an unmeasured answer from its text, thinking and tool calls", () => {
+	const content = [
+		{ type: "text", text: "x".repeat(7) },
+		{ type: "thinking", thinking: "x".repeat(7) },
+		{ type: "toolCall", name: "read", arguments: { a: "bcd" } },
+	];
+	const unmeasured = { role: "assistant", model: "m", stopReason: "stop", content, usage: usage(0, 0) };
+	// 7 + 7 + 4 ("read") + 11 ({"a":"bcd"}) characters, 3.5 a token.
+	assert.equal(contextTokens({ entries: [entry(1, [unmeasured])] }), 9);
+});
+
+it("rates the speed at its bounds", () => {
+	assert.deepEqual([undefined, 4.9, 5, 19.9, 20].map(speedLevel), ["quiet", "bad", "warning", "warning", "good"]);
+});
+
+it("rates the load at its bounds", () => {
+	assert.deepEqual([84.9, 85, 94.9, 95].map(loadLevel), ["good", "warning", "warning", "bad"]);
 });
