@@ -51,6 +51,7 @@ A skipped test makes its rows UNVERIFIED.
 | F36 | The outcome, the list and the focus stay in reach | a long list on a phone | read the test; look at `github-working.png` and `github-offline.png` | `✔ keeps the outcome, the list and the focus in reach through long lists, waits and failures`; the first shows `Working…` over the last rows, their buttons greyed; the second why the read failed over the list, with one issue still checked | no | plugins/github/pane.tsx, plugins/github/use-repo.ts |
 | F37 | No description holds the server up | an issue made of 65,000 spaces | read the test | `✔ reads any description at once, however it is made to be slow` | no | plugins/github/forge.ts |
 | F39 | A program that hangs is stopped | gh, glab or git waiting for a network or a prompt | read the test | `✔ stops a program that hangs, after a minute unless told otherwise, and says so` | no | plugins/github/run.ts |
+| F44 | Open for a whole project | two sessions of a project, and another project | read the test; look at `github-project.png` | `✔ is open or closed in all of a project's sessions at once`; the picture shows the session `Another` with the pane, opened in `Try` | no | plugins/github/project.tsx |
 
 ## mcc usage
 

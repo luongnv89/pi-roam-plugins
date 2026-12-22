@@ -16,7 +16,8 @@ It is [rex-extensions' GitHub panel](https://github.com/luongnv89/rex-extensions
 
 ## Use
 
-In a session press **+** beside its tabs and choose **GitHub**. The view follows the folder the conversation works in,
+In a session press **+** beside its tabs and choose **GitHub**. It is then open in every session of the same project, new
+ones too, and closing it in one closes it in all; your browser remembers it for each project. The view follows the folder the conversation works in,
 and reads the site again every two minutes and on **↻**. A read that fails says why over the list it had. A title opens
 its page in your browser.
 

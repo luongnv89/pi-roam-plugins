@@ -194,6 +194,25 @@ async function startSession(on: TestServer, owner: PagePerson): Promise<Started>
 	});
 }
 
+/** Another session in `project`, or in a new one, and its address. */
+async function another(on: TestServer, owner: PagePerson, project?: WorkspaceId): Promise<string> {
+	return on.host.root(async (ctx) => {
+		const by = { kind: "person", person: owner.person } as const;
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		const place =
+			project ??
+			(await makeWorkspace(things, Project, { workspace: pi, name: "Other", input: { folder }, by }, ctx)).workspace;
+		const { workspace } = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{ workspace: place, name: "Another", input: {}, by },
+			ctx,
+		);
+		return `/w/${pi}/${place}/${workspace}`;
+	}, context);
+}
+
 /** `fn` with `who`'s panel of `session`. */
 async function withPanel<T>(
 	who: PagePerson,
@@ -364,6 +383,61 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.wait(there('[data-github-item="12"]'));
 	await picture("phone");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("is open or closed in all of a project's sessions at once", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const { path: first, project } = await startSession(server, page.as);
+	const second = await another(server, page.as, project);
+	const elsewhere = await another(server, page.as);
+	/** Shows a session as a press in the sidebar does, in the same page. */
+	const go = async (address: string) => {
+		const id = address.split("/").at(-1);
+		await browser.click(`[data-coding-rail] [data-coding-row="${id}"]`);
+		await browser.wait(there(`[data-coding-session="${id}"] [data-composer-field]`));
+	};
+	const tab = '[data-coding-view="side:montimage.github.pane"]';
+	const add = async () => {
+		await browser.click("[data-coding-add]");
+		const item = '[data-coding-add-item="montimage.github.pane"]';
+		await browser.wait(there(item));
+		await browser.settled(item);
+		await browser.click(item);
+		await browser.wait(there('[data-github-item="34"]'));
+	};
+	const close = () => browser.click('[data-pane-close="side:montimage.github.pane"]');
+	await page.open(`${first}?app=pi.coding.app`);
+	await browser.wait(there("[data-coding-add]"));
+	assert.equal(await browser.evaluate(there(tab)), false, "nothing opens by itself");
+	await add();
+
+	// The project's other session has it too, its list there before the site answers, and the focus stays on the chat.
+	writeFileSync(join(bin, "hold-gh"), "");
+	await go(second);
+	await browser.wait(there(`${tab} [data-github-item="34"]`));
+	assert.equal(await browser.evaluate(`location.pathname.includes("~side")`), false);
+	rmSync(join(bin, "hold-gh"));
+	await browser.screenshot(join(process.env.SHOTS ?? root, "github-project.png"));
+
+	// Another project's hasn't.
+	await page.open(`${elsewhere}?app=pi.coding.app`);
+	await browser.wait(there("[data-composer-field]"));
+	assert.equal(await browser.evaluate(there(tab)), false);
+	await page.open(`${first}?app=pi.coding.app`);
+	await browser.wait(there(`${tab} [data-github-item="34"]`));
+
+	// Closed in one, closed in all; and it stays so after a reload.
+	await go(second);
+	await browser.wait(there(tab));
+	await close();
+	await browser.wait(`!(${there(tab)})`);
+	await go(first);
+	await browser.wait(`!(${there(tab)})`);
+	await page.open(`${second}?app=pi.coding.app`);
+	await browser.wait(there("[data-composer-field]"));
+	assert.equal(await browser.evaluate(there(tab)), false);
 	assert.deepEqual(browser.errors, []);
 });
 

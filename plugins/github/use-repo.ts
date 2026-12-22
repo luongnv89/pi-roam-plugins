@@ -1,11 +1,12 @@
 // The repository as the pane shows it: read as it opens, every two minutes while the page is visible, and when asked.
 // The last answer stays while the next is out. What was merged or closed here leaves at once, also from a read that
-// was already under way. A read that fails keeps the list there was, and what it holds: checked issues, an open question.
+// was already under way. In another session of the same folder the list is there at once, and read anew. A read that fails keeps the list there was, and what it holds: checked issues, an open question.
 
 import { type Context, withAbortSignal } from "@earendil-works/pi-roam/v1";
-import { useAction } from "@earendil-works/pi-roam/v1/web";
+import { useAction, usePageSlot } from "@earendil-works/pi-roam/v1/web";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import type { RepoRead } from "./contract.ts";
+import { LastRead } from "./contract.web.ts";
 import type { List } from "./preferences.ts";
 
 const EVERY_MS = 120_000;
@@ -26,17 +27,17 @@ export type RepoShown = {
 type Answer = { readonly asked: number; readonly read: RepoRead; readonly problem?: string };
 type Gone = { readonly list: List; readonly number: number; readonly before: number };
 
-export function useRepo(load: ((ctx: Context) => Promise<RepoRead>) | undefined): RepoShown {
+/** The repository `place` (a machine and a folder) is in, as `load` reads it. */
+export function useRepo(place: string, load: (ctx: Context) => Promise<RepoRead>): RepoShown {
 	const action = useAction();
 	const [asked, setAsked] = useState(0);
-	const [answer, setAnswer] = useState<Answer>();
+	const [last, setLast] = usePageSlot(LastRead, place);
+	const [answer, setAnswer] = useState<Answer | undefined>(last === null ? undefined : { asked: -1, read: last });
 	// Its own, not the action's: a superseded read is aborted, and that is no failure to show.
 	const [error, setError] = useState<string>();
 	const [gone, setGone] = useState<readonly Gone[]>([]);
-	const ready = load !== undefined;
-	const ask = useEffectEvent((signal: AbortSignal) => action.overlap((ctx) => load!(withAbortSignal(signal, ctx))));
+	const ask = useEffectEvent((signal: AbortSignal) => action.overlap((ctx) => load(withAbortSignal(signal, ctx))));
 	useEffect(() => {
-		if (!ready) return;
 		const superseded = new AbortController();
 		void ask(superseded.signal).then((result) => {
 			if (superseded.signal.aborted) return;
@@ -48,7 +49,7 @@ export function useRepo(load: ((ctx: Context) => Promise<RepoRead>) | undefined)
 			);
 		});
 		return () => superseded.abort();
-	}, [ready, asked]);
+	}, [asked]);
 	useEffect(() => {
 		const timer = setInterval(() => {
 			if (!document.hidden) setAsked((count) => count + 1);
@@ -65,6 +66,9 @@ export function useRepo(load: ((ctx: Context) => Promise<RepoRead>) | undefined)
 			repo: { ...repo, pulls: repo.pulls.filter(left("pulls")), issues: repo.issues.filter(left("issues")) },
 		};
 	}, [answer, gone]);
+	useEffect(() => {
+		if (read?.kind === "ready") setLast(read);
+	}, [read, setLast]);
 	const refresh = useCallback(() => setAsked((count) => count + 1), []);
 	const remove = useCallback(
 		(list: List, number: number) => {

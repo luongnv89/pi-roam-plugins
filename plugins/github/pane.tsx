@@ -74,7 +74,7 @@ function Repository({
 	readonly panel: PanelNow;
 }) {
 	const { t } = useMessages(messages);
-	const shown = useRepo((ctx) => panel.read({ at }, ctx));
+	const shown = useRepo(`${at.machine}\n${at.folder}`, (ctx) => panel.read({ at }, ctx));
 	const { read, reading, refresh } = shown;
 	const sheet = useSheet();
 	const repo = read?.kind === "ready" ? read.repo : undefined;

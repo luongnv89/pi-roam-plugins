@@ -46,6 +46,8 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 - **A session it starts** (`start.ts`) is made as the asking person, so their rights decide; only numbers are filled into
   its prompt (`prompts.ts`), never a title or a description.
 - **On the page** (`pane.tsx`, `rows.tsx`, `settings.tsx`): a side view of the session. The choices are preferences.
+- **For a project** (`project.tsx`): a session's tabs are its own, so two parts that draw nothing open and close the view in
+  each session of a project as it was last left in one of them. The browser keeps that, as it keeps the tabs.
 
 ## mcc usage
 
