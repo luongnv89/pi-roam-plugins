@@ -279,6 +279,10 @@ it("starts a session beside this one, in the repository, with the prompt as the 
 });
 
 const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
+const focused = (selector: string) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
+/** Whether nothing around what `selector` finds cuts off its focus ring, 3 pixels wide, at the sides. */
+const ringFits = (selector: string) =>
+	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { left, right } = it.getBoundingClientRect(); for (let around = it.parentElement; around !== null; around = around.parentElement) { if (getComputedStyle(around).overflowX === "visible") continue; const start = around.getBoundingClientRect().left + around.clientLeft; if (left - 3 < start || right + 3 > start + around.clientWidth) return false; } return true; })()`;
 const says = (text: string) => `document.querySelector("[data-github]")?.textContent.includes(${JSON.stringify(text)})`;
 
 it("shows the lists, merges, closes, starts sessions and keeps its settings", { skip: BROWSER_SKIP }, async () => {
@@ -320,6 +324,13 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.escape();
 	await browser.wait(`!(${there("[data-github-settings-sheet]")})`);
 
+	assert.equal(await browser.evaluate(ringFits('[data-github-resolve="12"]')), true);
+	assert.equal(await browser.evaluate(ringFits('[data-github-list="pulls"]')), true);
+	// The picking's bar goes with its Cancel, and with its Start: the focus is back on the button that opened it.
+	await browser.click("[data-github-autopilot]");
+	await browser.click("[data-github-cancel]");
+	await browser.wait(`!(${there("[data-github-cancel]")})`);
+	assert.equal(await browser.evaluate(focused("[data-github-autopilot]")), true);
 	await browser.click("[data-github-autopilot]");
 	await browser.click('[data-github-check="9"]');
 	await browser.click('[data-github-check="12"]');
@@ -327,6 +338,7 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await picture("autopilot");
 	await browser.click("[data-github-start]");
 	await browser.wait(there("[data-github-started]"));
+	assert.equal(await browser.evaluate(focused("[data-github-autopilot]")), true);
 
 	await browser.click('[data-github-list="pulls"]');
 	await browser.click('[data-github-merge="34"]');
@@ -390,7 +402,6 @@ it(
 		await browser.wait(there('[data-github-list="issues"]'));
 		await browser.click('[data-github-list="issues"]');
 		await browser.wait(there('[data-github-item="120"]'));
-		const focused = (selector: string) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
 		/** Until no read is out: the button waits while one is. */
 		const idle = () => browser.wait(`!(${there('[data-github-refresh][aria-disabled="true"]')})`);
 		const refresh = async () => {
@@ -401,6 +412,7 @@ it(
 		const inView = (selector: string) =>
 			`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { x, y, width, height } = it.getBoundingClientRect(); return height > 0 && it.contains(document.elementFromPoint(x + Math.min(width, 20) / 2, y + height / 2)); })()`;
 
+		assert.equal(await browser.evaluate(ringFits('[data-github-resolve="101"]')), true);
 		// A session on its way: the pressed button keeps the focus and says so, the others wait, and the outcome is in view.
 		hold("hold-git");
 		await browser.click('[data-github-resolve="119"]');

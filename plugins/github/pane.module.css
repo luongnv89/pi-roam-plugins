@@ -1,5 +1,6 @@
 /* The GitHub pane: a head, a bar of controls and what the last act did, and the list scrolling under them. Only where
- * the view is too short for that and a few rows does the whole scroll. */
+ * the view is too short for that and a few rows does the whole scroll. A scroller cuts what reaches past its edge, so
+ * the pane and the list each reach out at the sides by a focus ring's width, their content staying in line. */
 .pane {
 	display: flex;
 	flex: 1 1 0;
@@ -8,6 +9,8 @@
 	min-block-size: 0;
 	min-inline-size: 0;
 	overflow-y: auto;
+	padding-inline: var(--semantic-dimension-border-width-focus-halo);
+	margin-inline: calc(-1 * var(--semantic-dimension-border-width-focus-halo));
 	container-type: inline-size;
 }
 
@@ -70,8 +73,8 @@
 	flex: 1 1 0;
 	overflow-y: auto;
 	min-block-size: 10rem;
-	padding: 0;
-	margin: 0;
+	padding: 0 var(--semantic-dimension-border-width-focus-halo);
+	margin: 0 calc(-1 * var(--semantic-dimension-border-width-focus-halo));
 	list-style: none;
 }
 
@@ -192,5 +195,6 @@
 @media (width < 48rem) {
 	.pane {
 		padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+		margin-inline: 0;
 	}
 }

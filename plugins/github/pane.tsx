@@ -228,6 +228,7 @@ function Lists({
 	/** The row whose button started the session on its way. */
 	const [starting, setStarting] = useState<number>();
 	const bar = useRef<HTMLDivElement>(null);
+	const pickBar = useRef<HTMLDivElement>(null);
 	const rows = useRef<HTMLUListElement>(null);
 	// The issues checked for Auto-pilot; `undefined`: not picking any.
 	const [checked, setChecked] = useState<ReadonlySet<number>>();
@@ -237,6 +238,12 @@ function Lists({
 	// In the list's order, and only what is still open.
 	const picked = repo.issues.map(({ number }) => number).filter((number) => checked?.has(number));
 
+	/** Ends the picking. A focus in its bar, which goes, moves to the button that opened it. */
+	const stopPicking = () => {
+		if (pickBar.current?.contains(document.activeElement))
+			bar.current?.querySelector<HTMLElement>("[data-github-autopilot]")?.focus();
+		setChecked(undefined);
+	};
 	const start = async (action: Action, numbers: readonly number[]) => {
 		if (model === undefined) return setSaid({ text: t("noModel"), failed: true });
 		setSaid(undefined);
@@ -255,7 +262,7 @@ function Lists({
 			),
 		);
 		if (result.kind !== "done") return;
-		setChecked(undefined);
+		stopPicking();
 		setSaid({ text: t("started"), session: result.value.session });
 	};
 	/** Says what a confirmed act did, aloud too: its question, still open, hides the line from a screen reader. */
@@ -314,7 +321,7 @@ function Lists({
 				) : null}
 			</div>
 			{picking ? (
-				<div className={styles.picking}>
+				<div className={styles.picking} ref={pickBar}>
 					<Text className={styles.note}>{t("autopilotPick")}</Text>
 					<Button
 						data-github-start=""
@@ -325,7 +332,7 @@ function Lists({
 					>
 						{picked.length === 0 ? t("start") : t("startCount", picked.length)}
 					</Button>
-					<Button density="compact" hierarchy="tertiary" onClick={() => setChecked(undefined)}>
+					<Button data-github-cancel="" density="compact" hierarchy="tertiary" onClick={stopPicking}>
 						{t("cancel")}
 					</Button>
 				</div>
