@@ -1,0 +1,171 @@
+/* The theme cards and the editor, in the settings' pane. Elanor's tokens only; a card's swatch has its theme's colours. */
+.section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+}
+
+.cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+	gap: var(--semantic-dimension-space-gap-small);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.card {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.pick {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding: var(--semantic-dimension-space-padding-x-small);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.pick:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover);
+}
+
+.pick[aria-pressed="true"] {
+	border-color: var(--semantic-color-focus-ring);
+	box-shadow: 0 0 0 1px var(--semantic-color-focus-ring);
+}
+
+.pick:focus-visible {
+	outline: 2px solid var(--semantic-color-focus-ring);
+	outline-offset: 2px;
+}
+
+.swatch {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	block-size: 4.5rem;
+	padding: 0.5rem 0.5rem 0.5rem 2.25rem;
+	overflow: hidden;
+	border: 1px solid;
+	border-radius: var(--semantic-dimension-radius-small);
+}
+
+.panel {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	inline-size: 1.75rem;
+	border-inline-end: 1px solid;
+}
+
+.dots {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.dot {
+	inline-size: 0.75rem;
+	block-size: 0.75rem;
+	border-radius: 50%;
+}
+
+.name {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-block-size: 1.5rem;
+	overflow-wrap: anywhere;
+}
+
+.foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.waiting {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.nameField {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+}
+
+.colors {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-medium);
+}
+
+.color {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-inline-size: 0;
+}
+
+.label {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	cursor: pointer;
+}
+
+.picker {
+	inline-size: 2rem;
+	block-size: 2rem;
+	padding: 0;
+	border: none;
+	background: none;
+	cursor: pointer;
+}
+
+.hex {
+	inline-size: 6rem;
+	padding: 0.25rem 0.5rem;
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: transparent;
+	color: inherit;
+	font-family: monospace;
+	font-size: 1rem;
+}
+
+/* Kept in sight under the colours as they scroll. */
+.actions {
+	position: sticky;
+	inset-block-end: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	padding-block: var(--semantic-dimension-space-padding-small);
+	border-block-start: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-secondary);
+	background: var(--semantic-color-background-canvas);
+	/* Covers the pane's own padding under it. */
+	box-shadow: 0 1.5rem 0 var(--semantic-color-background-canvas);
+}
+
+.buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.hard {
+	margin: 0;
+	color: var(--semantic-color-text-warning);
+}

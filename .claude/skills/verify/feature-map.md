@@ -34,6 +34,15 @@ A skipped test makes its rows UNVERIFIED.
 | F16 | Only an owner changes it | an Editor, an Admin | read the tests | `✔ gives an Editor nothing: the server's details are the Admins'` and `✔ shows an Admin who is no owner how it stands, and refuses every change` | no | plugins/own-server/test/server.test.ts |
 | F17 | A server elsewhere, over SSH | Use a server elsewhere (SSH) | read the test | `✔ shares the Pi at the owner's host name through a real tunnel, and stops` | no | plugins/own-server/test/e2e.test.ts |
 
+## Themes
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F40 | Pick a theme | Your settings → Themes | read the test; look at `themes-gallery.png` and `themes-light.png` | `✔ picks a theme, makes one from it, keeps it, and deletes it`; the whole page in the theme with the check, every card readable | no | plugins/themes/gallery.tsx, plugins/themes/test/browser.test.ts |
+| F41 | Customize a copy | a card's Customize | look at `themes-editor.png` and `themes-editor-phone.png` | the test of F40; the page behind in the edited colours, nothing cut on the phone | no | plugins/themes/editor.tsx, plugins/themes/draft.ts |
+| F42 | Switch from the command menu | Cmd+K → Color theme… | look at `themes-menu.png` | the test of F40; every theme listed, the one shown checked | no | plugins/themes/command.tsx |
+| F43 | Built-in themes are readable | none | read the test | `✔ keeps every built-in theme readable` | no | plugins/themes/test/themes.test.ts |
+
 ## Adding a plugin
 
 Give it a section of its own with the next free IDs, each row graded by a test under its `test/` folder, and by a

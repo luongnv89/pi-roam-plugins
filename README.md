@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Plugins for [Pi Roam](https://pi.dev) that show CPU, memory and response speed under the message box, and let others join your Pi without Radius.
+Plugins for [Pi Roam](https://pi.dev) that show CPU, memory and response speed under the message box, let others join your Pi without Radius, and change its colours.
 
 ## Install
 
@@ -30,6 +30,7 @@ CPU 42%  MEM 68%  😐 Dump  135 tps
 | --- | --- |
 | [Statusline](plugins/statusline/README.md) | CPU, memory, context zone, response speed, and the machine, project and folder, under the message box |
 | [Own server](plugins/own-server/README.md) | Let others join your Pi without Radius: one button shares it in your Tailscale network, or an SSH tunnel through a server of yours |
+| [Themes](plugins/themes/README.md) | Colour themes (opencode, Aura, Omarchy, Synthwave '84, Zed, Neon Green), and your own made from any of them |
 
 For extensions of the Pi terminal agent, see [pi-extensions](https://github.com/luongnv89/pi-extensions).
 
@@ -49,6 +50,11 @@ A line of its own says where the session works: the machine, the project and the
 
 CPU and memory are left out in sessions on other machines, and for people who may not use the machine. To turn it all
 off, the line included, open your settings → Preferences → Statusline.
+
+### Pick a theme
+
+Open your settings → **Themes** and press a card, or press Cmd+K (Ctrl+K) and choose **Color theme…**. **Customize** makes a
+theme of your own from any of them. In dark mode Pi shows opencode until you pick another.
 
 ### Share your Pi with Own server
 
