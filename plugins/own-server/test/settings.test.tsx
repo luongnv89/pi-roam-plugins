@@ -86,7 +86,7 @@ beforeEach(async () => {
 				return { url: "https://mac.tail.ts.net/_pi-roam/invite/#a.b", invite: "a" };
 			},
 			builtIns: ["things", "transcript", "mentions", "preferences"],
-			facets: [{ name: "montimage.own-server", facet: web }],
+			facets: [{ name: "luongnv89.own-server", facet: web }],
 			address: `/w/${pi}`,
 		},
 		context,

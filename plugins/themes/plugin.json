@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
-	"name": "montimage.themes",
-	"version": "0.1.0",
+	"name": "luongnv89.themes",
+	"version": "0.2.0",
 	"title": "Themes",
 	"description": "Colour themes for Pi Roam (opencode, Aura, Omarchy, Synthwave '84, Zed, Neon Green), switched in your settings or the command menu, and your own made from any of them."
 }

@@ -30,6 +30,8 @@ CPU 42%  MEM 68%  😐 Dump  135 tps
 | --- | --- |
 | [Statusline](plugins/statusline/README.md) | CPU, memory, context zone, response speed, and the machine, project and folder, under the message box |
 | [Own server](plugins/own-server/README.md) | Let others join your Pi without Radius: one button shares it in your Tailscale network, or an SSH tunnel through a server of yours |
+| [GitHub](plugins/github/README.md) | A session's open pull requests and issues, from GitHub or GitLab: resolve and review them with a new session, merge, close |
+| [mcc usage](plugins/mcc/README.md) | The 5-hour and weekly Claude Code usage of every [mcc](https://github.com/luongnv89/mcc) account, in the sidebar and in a panel |
 | [Themes](plugins/themes/README.md) | Colour themes (opencode, Aura, Omarchy, Synthwave '84, Zed, Neon Green), and your own made from any of them |
 
 For extensions of the Pi terminal agent, see [pi-extensions](https://github.com/luongnv89/pi-extensions).
@@ -73,6 +75,11 @@ part** in a session can have the agent run commands on this machine as you; choo
 To go through a server of yours instead, see [A server elsewhere, over SSH](plugins/own-server/README.md#a-server-elsewhere-over-ssh).
 Press **Stop** before you remove the plugin: it can't take the address away once removed.
 
+### Open GitHub and mcc usage
+
+Both are views of a session: press **+** beside its tabs and choose **GitHub** or **mcc usage**. GitHub needs `gh` or
+`glab`, signed in; mcc usage needs `mcc`. The accounts also stand in the sidebar, for owners of the Pi.
+
 ## Installation options
 
 To install from a clone, choose **Add plugin** on the Plugins page and enter the path of the clone. After you edit a
@@ -95,7 +102,7 @@ More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/ARCHITECTURE.md](do
 
 ### Add a plugin
 
-Make a folder in `plugins/` with a `plugin.json` (its `name` is `montimage.<name>`), a `plugin.ts`, its `server.ts` or
+Make a folder in `plugins/` with a `plugin.json` (its `name` is `luongnv89.<name>`), a `plugin.ts`, its `server.ts` or
 `web.tsx`, a `README.md` and a `test/` folder. The root `package.json` serves every plugin: dependencies, checks and tests.
 Then add a row to the [table above](#plugins).
 

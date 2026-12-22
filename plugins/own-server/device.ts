@@ -1,4 +1,4 @@
-// This device as the server (`montimage.own-server.device`, server only; `server.ts` checks who may change it): while
+// This device as the server (`luongnv89.own-server.device`, server only; `server.ts` checks who may change it): while
 // on, its address in the owner's tailnet is kept forwarding to the Pi, and the Pi answers it. The link is shown only
 // once it was seen to reach this Pi.
 

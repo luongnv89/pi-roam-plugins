@@ -4,4 +4,4 @@
 import { plugin } from "@earendil-works/pi-roam/v1";
 
 // The maker of the plugin's names.
-export const statuslinePlugin = plugin("montimage.statusline");
+export const statuslinePlugin = plugin("luongnv89.statusline");

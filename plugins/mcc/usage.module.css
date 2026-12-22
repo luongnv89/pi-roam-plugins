@@ -1,0 +1,267 @@
+/* The usage panel and the sidebar's accounts, drawn alike. */
+.pane {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+	min-inline-size: 0;
+	overflow: auto;
+	container-type: inline-size;
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-small);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.head {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.section .head {
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+
+.title {
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+}
+
+.tools {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-inline-start: auto;
+}
+
+.quiet {
+	color: var(--semantic-color-text-secondary);
+}
+
+.trouble {
+	flex: none;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+/* `cpu 36% · mem 78% · …`, and a line between it and the accounts. */
+.load {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	border-block-end: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	padding-block-end: var(--semantic-dimension-space-padding-x-small);
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	white-space: nowrap;
+}
+
+.section .load {
+	margin-block-end: var(--semantic-dimension-space-padding-x-small);
+}
+
+.load > :not(:last-child)::after {
+	content: "·";
+	margin-inline: 0.25em;
+}
+
+.loadDetails {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: 0 var(--semantic-dimension-space-gap-medium);
+	margin: 0;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.loadDetails > div {
+	display: flex;
+	gap: 0.5em;
+}
+
+.loadDetails dt {
+	color: var(--semantic-color-text-secondary);
+}
+
+.loadDetails dd {
+	margin: 0;
+}
+
+.accounts,
+.details {
+	flex: none;
+	border-collapse: collapse;
+	text-align: start;
+	white-space: nowrap;
+}
+
+:is(.accounts, .details) :is(th, td) {
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	padding-inline: 0;
+	text-align: start;
+}
+
+:is(.accounts, .details) tbody th {
+	font-weight: inherit;
+}
+
+.details :is(th, td):not(:last-child) {
+	padding-inline-end: var(--semantic-dimension-space-padding-medium);
+}
+
+.accounts {
+	align-self: flex-start;
+}
+
+.accounts tbody :is(th, td):not(:last-child) {
+	padding-inline-end: 1.25em;
+}
+
+.accounts tbody .number {
+	position: relative;
+	padding-inline: 1.1em 0.6em;
+	color: var(--semantic-color-text-secondary);
+	text-align: end;
+}
+
+.accounts tbody .percent {
+	padding-inline-end: 0.6em;
+	text-align: end;
+}
+
+.here {
+	color: var(--semantic-color-text-positive);
+}
+
+.number > .here {
+	position: absolute;
+	inset-inline-start: 0;
+}
+
+/* In the sidebar the lines take its width, a long name is cut (never the mark after it), and ► stands in the margin. */
+.accounts[data-brief] {
+	align-self: stretch;
+	inline-size: 100%;
+}
+
+.accounts[data-brief] tbody .number {
+	padding-inline: 0 0.5em;
+}
+
+.accounts[data-brief] .number > .here {
+	inset-inline-start: -1.1em;
+}
+
+.accounts[data-brief] tbody th {
+	inline-size: 100%;
+	max-inline-size: 0;
+}
+
+.accounts[data-brief] tbody :is(th, td):not(.number, .percent, :last-child) {
+	padding-inline-end: 0.75em;
+}
+
+.accounts[data-brief] tbody .percent {
+	padding-inline-end: 0.5em;
+}
+
+.name {
+	display: flex;
+	gap: 0.4em;
+}
+
+.nameWords {
+	position: relative;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.nameWords[data-usual] {
+	color: var(--semantic-color-text-information);
+}
+
+.details {
+	inline-size: 100%;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Narrower, only the two limits: the details have the rest. */
+@container (inline-size < 32rem) {
+	.extra {
+		display: none;
+	}
+}
+
+.details thead th {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.details tbody tr {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.mark {
+	display: inline-block;
+	inline-size: 1.2em;
+}
+
+.hidden {
+	position: absolute;
+	overflow: hidden;
+	clip-path: inset(50%);
+	block-size: 1px;
+	inline-size: 1px;
+	white-space: nowrap;
+}
+
+:is(.pane, .section) [data-level="good"] {
+	color: var(--semantic-color-text-positive);
+}
+
+:is(.pane, .section) [data-level="warning"] {
+	color: var(--semantic-color-text-warning);
+}
+
+:is(.pane, .section) [data-level="bad"] {
+	color: var(--semantic-color-text-negative);
+}
+
+:is(.pane, .section) [data-level="quiet"] {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* Not a theme's colors: one may draw two of them alike, or like a warning. */
+[data-unit="days"] {
+	color: light-dark(oklch(48% 0.19 330), oklch(78% 0.15 330));
+}
+
+[data-unit="hours"] {
+	color: light-dark(oklch(48% 0.13 245), oklch(78% 0.11 245));
+}
+
+[data-unit="minutes"] {
+	color: light-dark(oklch(48% 0.12 50), oklch(78% 0.12 50));
+}
+
+/* On a phone the view reaches the screen's edges. */
+@media (width < 48rem) {
+	.pane {
+		padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	}
+}

@@ -34,6 +34,39 @@ A skipped test makes its rows UNVERIFIED.
 | F16 | Only an owner changes it | an Editor, an Admin | read the tests | `✔ gives an Editor nothing: the server's details are the Admins'` and `✔ shows an Admin who is no owner how it stands, and refuses every change` | no | plugins/own-server/test/server.test.ts |
 | F17 | A server elsewhere, over SSH | Use a server elsewhere (SSH) | read the test | `✔ shares the Pi at the owner's host name through a real tunnel, and stops` | no | plugins/own-server/test/e2e.test.ts |
 
+## GitHub
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F19 | Open pull requests | a session's **+** → GitHub | read the browser test; look at `github-pulls.png` | `✔ shows the lists, merges, closes, starts sessions and keeps its settings`; the picture shows the repository's name, GitHub's state, and a pull request with its title, description, number, author, branch, `Approved` and ✓ | no | plugins/github/test/panel.test.ts, plugins/github/rows.tsx |
+| F20 | Open issues | the pane's **Issues** | look at `github-issues.png` | two issues with their label, each with Resolve and Close | no | plugins/github/rows.tsx |
+| F21 | Resolve and review with a new session | `[data-github-resolve]`, `[data-github-review]` | read the tests | the test of F19, and `✔ starts a session beside this one, in the repository, with the prompt as the person's message` | no | plugins/github/start.ts |
+| F22 | Auto-pilot on checked issues | `[data-github-autopilot]` | read the browser test; look at `github-autopilot.png` | the test of F19 (after Cancel and after Start the focus is on Auto-pilot again); the picture shows both issues checked, `Start on 2`, no Resolve or Close | no | plugins/github/pane.tsx |
+| F23 | Merge asks first | `[data-github-merge]` | read the test; look at `github-merge.png` | the test of F19; the picture asks `Merge #34?`, saying how it merges and what becomes of the branch | no | plugins/github/rows.tsx |
+| F24 | After a merge | a real git repository | read the tests | `✔ merges the commit the person saw, deletes its branch and ends on an up-to-date default branch`, `✔ refuses a branch that moved since, saying why, and touches nothing`, `✔ leaves uncommitted work where it is, and the branch with it`, `✔ does nothing for a pull request someone else merged, whatever its branch holds by now`, `✔ keeps a branch on the site with commits that didn't merge`, `✔ keeps a branch another open pull request merges into, or may` and `✔ never asks GitLab to delete a fork's branch, and says it stays` | no | plugins/github/test/merge.test.ts, plugins/github/merge.ts |
+| F25 | A refusal is said | an issue the site won't close | read the test | `✔ says why a site can't be read, and an issue can't be closed` | no | plugins/github/server.ts |
+| F26 | Only who may use the machine | a Viewer, a stranger | read the test | `✔ reads the repository for who may use its machine, from any folder in it, and nobody else` | no | plugins/github/server.ts |
+| F27 | Settings | `[data-github-settings]` | look at `github-settings.png` | each button with its label and prompt, the plugin's own shown where empty | no | plugins/github/settings.tsx |
+| F28 | On a phone | 390 px wide | look at `github-phone.png` | rows and buttons inside the screen, nothing cut | no | plugins/github/pane.module.css |
+| F36 | The outcome, the list and the focus stay in reach | a long list on a phone | read the test; look at `github-working.png` and `github-offline.png` | `✔ keeps the outcome, the list and the focus in reach through long lists, waits and failures`; the first shows `Working…` over the last rows, their buttons greyed; the second why the read failed over the list, with one issue still checked | no | plugins/github/pane.tsx, plugins/github/use-repo.ts |
+| F37 | No description holds the server up | an issue made of 65,000 spaces | read the test | `✔ reads any description at once, however it is made to be slow` | no | plugins/github/forge.ts |
+| F39 | A program that hangs is stopped | gh, glab or git waiting for a network or a prompt | read the test | `✔ stops a program that hangs, after a minute unless told otherwise, and says so` | no | plugins/github/run.ts |
+| F44 | Open for a whole project | two sessions of a project, and another project | read the test; look at `github-project.png` | `✔ is open or closed in all of a project's sessions at once`; the picture shows the session `Another` with the pane, opened in `Try` | no | plugins/github/project.tsx |
+
+## mcc usage
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F29 | Accounts in the sidebar | `[data-mcc-sidebar]` | read the browser test; look at `mcc-panel.png` and `mcc-folded.png` | `✔ shows the accounts in the sidebar and in the panel`; five numbered accounts under the places, each on one line with both percents (`84%!` marked) and the times left, days magenta, hours blue and minutes orange (`mcc-dark.png` too), ► at `work`, `default` in blue, `1d` before devin's first limit, under Claude Code's state and the device's load on one line; folded, one line with the highest | no | plugins/mcc/test/panel.test.ts, plugins/mcc/sidebar.tsx |
+| F30 | The panel | a session's **+** → mcc usage | look at `mcc-panel.png` | the sidebar's lines again, the API key's spend against its budget, and `mcc login old` | no | plugins/mcc/pane.tsx, plugins/mcc/table.tsx, plugins/mcc/device.tsx |
+| F31 | Details | `[data-mcc-details]` | look at `mcc-details.png` | `work`'s model limit with `(3h old)`, when each was last used, its login's end, its numbers' age and the reset times, devin's first one marked `daily` | no | plugins/mcc/table.tsx |
+| F45 | Open everywhere | sessions of two projects | read the test | `✔ is open or closed in every session at once` | no | plugins/mcc/everywhere.tsx |
+| F32 | A live lookup only when asked | `[data-mcc-refresh]` | read the tests | the test of F29 (`97%!!` after the press), and `✔ asks mcc once for pages asking together, and looks accounts up only when told to` | no | plugins/mcc/mcc.ts |
+| F38 | A failed lookup is said, and forgotten once numbers are newer | `[data-mcc-sidebar]` | read the tests; look at `mcc-failed.png` | the test of F29, and `✔ forgets a failure once mcc has newer numbers`; the picture says `The lookup failed` over the sidebar's accounts | no | plugins/mcc/sidebar.tsx, plugins/mcc/mcc.ts |
+| F33 | The owner's alone | someone else signed in | read the test | `✔ answers the owner, and nobody else` | no | plugins/mcc/server.ts |
+| F34 | Without mcc | mcc not installed | read the test | `✔ leaves the sidebar as it is without mcc` | no | plugins/mcc/sidebar.tsx |
+| F35 | On a phone | 390 px wide | look at `mcc-phone.png` | the lines inside the screen, nothing cut | no | plugins/mcc/usage.module.css |
+
 ## Themes
 
 | ID | Feature | How to reach | Action | Expected result | Mutates | Source |

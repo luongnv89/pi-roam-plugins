@@ -1,3 +1,8 @@
+## [0.4.0]
+
+- Renamed to `luongnv89.own-server`: Pi takes it for a new plugin, which starts off. Press **Stop** before you update, then
+  turn it on again. People and devices already let in stay.
+
 ## [0.3.0]
 
 - Invite someone to one session from the page: watching by default, one person, one day.

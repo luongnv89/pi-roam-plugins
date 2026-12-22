@@ -1,0 +1,546 @@
+// The pane on a real server, in a real git repository, with a stand-in for gh on the PATH and for githubstatus.com:
+// who is answered, a session started with its first message, and (when browser tests are asked for) the whole pane.
+import "./own-repositories.ts";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { afterEach, beforeEach, it, mock } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	type FolderPath,
+	type PiRoamPrincipal,
+	type SessionId,
+	sessionOf,
+	until,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	BROWSER_SKIP,
+	ids,
+	owner as machineOwner,
+	type OpenedPage,
+	openPage,
+	type PagePerson,
+	person,
+	TEST_MODEL_PROVIDER,
+	type TestServer,
+	testModelProvider,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { Panel } from "../contract.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const plugins = [TEST_MODEL_PROVIDER, ROOT];
+const HEAD = "c".repeat(40);
+
+/** Holds a stand-in back while the file `$1` is beside it. */
+const HOLD = `held() { while [ -e "$here/$1" ]; do sleep 0.05; done; }`;
+
+/** Answers from files beside it, and writes down what it was asked; reads wait while `hold-gh` is there. */
+const GH = `#!/bin/sh
+here="$(dirname "$0")"
+${HOLD}
+echo "$PWD|$*" >> "$here/asked"
+if [ -e "$here/offline" ]; then echo "error connecting to api.github.com" >&2; exit 1; fi
+case "$1 $2" in
+	"repo view") held hold-gh; cat "$here/repo.json" ;;
+	"pr list") cat "$here/pulls.json" ;;
+	"issue list") cat "$here/issues.json" ;;
+	"pr view") if [ -e "$here/merged" ]; then cat "$here/after.json"; else cat "$here/before.json"; fi ;;
+	"pr merge") touch "$here/merged"; echo '[]' > "$here/pulls.json" ;;
+	"issue close")
+		if [ "$3" = 9 ]; then echo "GraphQL: no rights to close it" >&2; exit 1; fi ;;
+	"api --hostname") echo '{"object":{"sha":"${HEAD}"}}' ;;
+	*) echo "unknown $*" >&2; exit 1 ;;
+esac
+`;
+
+const pull = {
+	number: 34,
+	title: "Keep the session when a tab closes",
+	body: "Closing a tab dropped its **session**. It now stays until the window goes.",
+	author: { login: "ann" },
+	isDraft: false,
+	headRefName: "keep-session",
+	headRefOid: HEAD,
+	updatedAt: "2026-12-20T10:00:00Z",
+	url: "https://github.com/acme/app/pull/34",
+	reviewDecision: "APPROVED",
+	statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
+};
+const issue = (number: number, title: string) => ({
+	number,
+	title,
+	body: "Steps to see it: open two windows, then close the first.",
+	author: { login: "bo" },
+	labels: [{ name: "bug", color: "d73a4a" }],
+	updatedAt: "2026-12-21T10:00:00Z",
+	url: `https://github.com/acme/app/issues/${number}`,
+});
+
+let root: string;
+let folder: FolderPath;
+let bin: string;
+let t: TestServer | undefined;
+let page: OpenedPage | undefined;
+const path = process.env.PATH;
+
+const asked = () => (existsSync(join(bin, "asked")) ? readFileSync(join(bin, "asked"), "utf8").trim().split("\n") : []);
+const say = (name: string, json: unknown) => writeFileSync(join(bin, `${name}.json`), JSON.stringify(json));
+
+beforeEach(() => {
+	root = realpathSync(mkdtempSync(join(tmpdir(), "github-panel-")));
+	folder = ids.folder(join(root, "app"));
+	bin = join(root, "bin");
+	mkdirSync(join(folder, "src"), { recursive: true });
+	mkdirSync(bin);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: folder, stdio: "pipe" });
+	git("init", "-b", "main");
+	git("remote", "add", "origin", "https://github.com/acme/app.git");
+	writeFileSync(join(bin, "gh"), GH);
+	chmodSync(join(bin, "gh"), 0o755);
+	say("repo", {
+		nameWithOwner: "acme/app",
+		url: "https://github.com/acme/app",
+		squashMergeAllowed: true,
+		deleteBranchOnMerge: false,
+		defaultBranchRef: { name: "main" },
+	});
+	say("pulls", [pull]);
+	say("issues", [issue(12, "The second window forgets its theme"), issue(9, "Search misses accents")]);
+	const facts = { headRefName: "keep-session", baseRefName: "main", isCrossRepository: false };
+	say("before", { ...facts, state: "OPEN" });
+	say("after", { ...facts, state: "MERGED" });
+	process.env.PATH = `${bin}${delimiter}${path}`;
+	// The temporary folder may itself be in a repository.
+	process.env.GIT_CEILING_DIRECTORIES = dirname(root);
+	const real = globalThis.fetch;
+	mock.method(globalThis, "fetch", (input: string | URL | Request, init?: RequestInit) => {
+		const url = new URL(input instanceof Request ? input.url : input);
+		if (url.host !== "www.githubstatus.com") return real(input, init);
+		return Promise.resolve(Response.json({ status: { indicator: "minor" } }));
+	});
+});
+afterEach(async () => {
+	await page?.close(context);
+	await t?.close(context);
+	page = undefined;
+	t = undefined;
+	mock.restoreAll();
+	process.env.PATH = path;
+	delete process.env.GIT_CEILING_DIRECTORIES;
+	rmSync(root, { recursive: true, force: true });
+});
+
+type Started = {
+	readonly session: SessionId;
+	readonly project: WorkspaceId;
+	readonly machine: MachineId;
+	readonly path: string;
+	readonly model: ModelChoice;
+};
+
+/** A session of `owner`'s in a project working in the repository. */
+async function startSession(on: TestServer, owner: PagePerson): Promise<Started> {
+	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => on.host.root(fn, context);
+	const by = { kind: "person", person: owner.person } as const;
+	const project = await asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		return (await makeWorkspace(things, Project, { workspace: pi, name: "Work", input: { folder }, by }, ctx))
+			.workspace;
+	});
+	const provider = await testModelProvider(on, { workspace: project, by: owner, script: ["On it."] }, context);
+	const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
+	return asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const made = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{ workspace: project, name: "Try", input: { model }, by },
+			ctx,
+		);
+		const device = await ctx.get(OneThing, { kind: ThisDevice.name });
+		const machine = await until(device.thing, (id) => id !== null, within("this device", ctx));
+		const pi = await things.pi({}, ctx);
+		return {
+			session: sessionOf(made.workspace),
+			project,
+			model,
+			machine: machine as MachineId,
+			path: `/w/${pi}/${project}/${made.workspace}`,
+		};
+	});
+}
+
+/** Another session in `project`, or in a new one, and its address. */
+async function another(on: TestServer, owner: PagePerson, project?: WorkspaceId): Promise<string> {
+	return on.host.root(async (ctx) => {
+		const by = { kind: "person", person: owner.person } as const;
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		const place =
+			project ??
+			(await makeWorkspace(things, Project, { workspace: pi, name: "Other", input: { folder }, by }, ctx)).workspace;
+		const { workspace } = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{ workspace: place, name: "Another", input: {}, by },
+			ctx,
+		);
+		return `/w/${pi}/${place}/${workspace}`;
+	}, context);
+}
+
+/** `fn` with `who`'s panel of `session`. */
+async function withPanel<T>(
+	who: PagePerson,
+	session: SessionId,
+	fn: (panel: Awaited<ReturnType<typeof hold>>, ctx: Ctx) => Promise<T>,
+): Promise<T> {
+	return (await t!.client(who, context)).root(async (ctx) => fn(await hold(ctx, session), ctx), context);
+}
+const hold = (ctx: Ctx, session: SessionId) => ctx.get(Panel, { session });
+
+it("reads the repository for who may use its machine, from any folder in it, and nobody else", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, project, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const read = await panel.read({ at: { machine, folder: join(folder, "src") } }, ctx);
+		assert.ok(read.kind === "ready");
+		assert.deepEqual([read.repo.name, read.repo.method, read.repo.dotCom], ["acme/app", "squash", true]);
+		assert.deepEqual([read.repo.pulls[0]?.ref, read.repo.issues.map(({ number }) => number)], ["#34", [12, 9]]);
+		assert.equal(await panel.status({}, ctx), "minor");
+		assert.deepEqual(await panel.read({ at: { machine, folder: root } }, ctx), { kind: "none", why: "repository" });
+	});
+	assert.ok(
+		asked().every((line) => line.startsWith(`${folder}|`)),
+		"gh runs in the repository's top folder",
+	);
+	const before = asked().length;
+	const viewer = await person(t, { name: "Bo", in: [project], role: "viewer" }, context);
+	const stranger = await person(t, { name: "Cy" }, context);
+	for (const who of [viewer, stranger])
+		await assert.rejects(withPanel(who, session, (panel, ctx) => panel.read({ at: { machine, folder } }, ctx)));
+	assert.equal(asked().length, before, "no program ran for them");
+});
+
+it("says why a site can't be read, and an issue can't be closed", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const at = { machine, folder };
+		await assert.rejects(panel.close({ at, number: 9 }, ctx), /no rights to close it/);
+		await panel.close({ at, number: 12 }, ctx);
+		assert.equal(asked().at(-1), `${folder}|issue close 12`);
+		writeFileSync(join(bin, "gh"), "#!/bin/sh\necho 'To get started, run: gh auth login' >&2\nexit 4\n");
+		const read = await panel.read({ at }, ctx);
+		assert.deepEqual(read, { kind: "failed", details: "To get started, run: gh auth login", dotCom: true });
+	});
+});
+
+it("starts a session beside this one, in the repository, with the prompt as the person's message", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, project, machine, model } = await startSession(t, owner);
+	const ask = {
+		model,
+		at: { machine, folder: join(folder, "src") },
+		action: "resolve" as const,
+		numbers: [12],
+		label: "Fix",
+		template: "Fix issue #{number}.",
+	};
+	const started = await withPanel(owner, session, async (panel, ctx) => {
+		await assert.rejects(panel.start({ ...ask, template: "Fix it." }, ctx));
+		const { session: made } = await panel.start(ask, ctx);
+		const { info } = withTicks(await ctx.get(Workspace, { workspace: made }), "rename")!;
+		assert.deepEqual([info.value.name, info.value.parent], ["Fix #12", project]);
+		return made;
+	});
+	await t.host.root(
+		async (ctx) => {
+			const control = await ctx.get(SessionControl, { session: started });
+			for (;;) {
+				const { state, answers } = await control.answer({ entries: 20 }, ctx);
+				if (state === "idle" && answers.length > 0) {
+					assert.deepEqual(answers.at(-1)?.author, { kind: "person", person: owner.person, name: owner.name });
+					break;
+				}
+				await new Promise((next) => setTimeout(next, 50));
+			}
+		},
+		within("the answer", context),
+	);
+});
+
+const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
+const focused = (selector: string) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
+/** Whether nothing around what `selector` finds cuts off its focus ring, 3 pixels wide, at the sides. */
+const ringFits = (selector: string) =>
+	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { left, right } = it.getBoundingClientRect(); for (let around = it.parentElement; around !== null; around = around.parentElement) { if (getComputedStyle(around).overflowX === "visible") continue; const start = around.getBoundingClientRect().left + around.clientLeft; if (left - 3 < start || right + 3 > start + around.clientWidth) return false; } return true; })()`;
+const says = (text: string) => `document.querySelector("[data-github]")?.textContent.includes(${JSON.stringify(text)})`;
+
+it("shows the lists, merges, closes, starts sessions and keeps its settings", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
+	const { path: at } = await startSession(server, page.as);
+	await page.open(`${at}?app=pi.coding.app`);
+	await browser.wait(there("[data-coding-add]"));
+	await browser.click("[data-coding-add]");
+	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
+
+	await browser.wait(there('[data-github-item="34"]'));
+	await browser.wait(there('[data-github-site="minor"]'));
+	await browser.wait(there("[data-composer-field]"));
+	await picture("pulls");
+	await browser.click('[data-github-list="issues"]');
+	await browser.wait(there('[data-github-item="12"]'));
+	await picture("issues");
+
+	// A close the site refuses says why, in the question itself.
+	await browser.click('[data-github-close="9"]');
+	await browser.wait(there('[data-github-confirm="close"]'));
+	assert.ok(!asked().some((line) => line.includes("issue close")), "asks before it closes");
+	await browser.click('[data-github-confirm="close"] button:last-of-type');
+	await browser.wait(`document.body.textContent.includes("no rights to close it")`);
+	await browser.escape();
+	await browser.wait(`!(${there('[data-github-confirm="close"]')})`);
+
+	await browser.click('[data-github-settings=""]');
+	await browser.wait(there("[data-github-settings-sheet]"));
+	await browser.type('[data-github-prompt="autopilot"]', "Do {numbers} now.");
+	await browser.wait(there('[data-github-save="autopilot"]'));
+	await picture("settings");
+	await browser.click('[data-github-save="autopilot"]');
+	await browser.wait(`!(${there('[data-github-save="autopilot"]')})`);
+	await browser.escape();
+	await browser.wait(`!(${there("[data-github-settings-sheet]")})`);
+
+	assert.equal(await browser.evaluate(ringFits('[data-github-resolve="12"]')), true);
+	assert.equal(await browser.evaluate(ringFits('[data-github-list="pulls"]')), true);
+	// The picking's bar goes with its Cancel, and with its Start: the focus is back on the button that opened it.
+	await browser.click("[data-github-autopilot]");
+	await browser.click("[data-github-cancel]");
+	await browser.wait(`!(${there("[data-github-cancel]")})`);
+	assert.equal(await browser.evaluate(focused("[data-github-autopilot]")), true);
+	await browser.click("[data-github-autopilot]");
+	await browser.click('[data-github-check="9"]');
+	await browser.click('[data-github-check="12"]');
+	await browser.wait(`document.querySelector("[data-github-start]").textContent.includes("2")`);
+	await picture("autopilot");
+	await browser.click("[data-github-start]");
+	await browser.wait(there("[data-github-started]"));
+	assert.equal(await browser.evaluate(focused("[data-github-autopilot]")), true);
+
+	await browser.click('[data-github-list="pulls"]');
+	await browser.click('[data-github-merge="34"]');
+	await browser.wait(there('[data-github-confirm="merge"]'));
+	await browser.settled('[data-github-confirm="merge"]');
+	await picture("merge");
+	await browser.click('[data-github-confirm="merge"] button:last-of-type');
+	await browser.wait(says("Merged #34; deleted the branch keep-session"));
+	await browser.wait(`!(${there('[data-github-item="34"]')})`);
+	// The question went with its row, the last one: the focus is on the lists' control, not lost.
+	await browser.wait(`document.activeElement?.matches('[data-github-list="pulls"]')`);
+	assert.ok(asked().some((line) => line.endsWith(`pr merge 34 --squash --match-head-commit ${HEAD}`)));
+
+	await browser.click('[data-github-list="issues"]');
+	await browser.click('[data-github-resolve="12"]');
+	await browser.wait(there("[data-github-started]"));
+	await browser.click("[data-github-started]");
+	await browser.wait(`document.body.textContent.includes("On it.")`);
+	assert.equal(await browser.evaluate(`document.body.textContent.includes("Resolve issue #12")`), true);
+	await browser.back();
+	await browser.wait(there('[data-github-item="12"]'));
+	await browser.size({ width: 390, height: 844, phone: true });
+	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+	await browser.wait(there('[data-github-item="12"]'));
+	await picture("phone");
+	assert.deepEqual(browser.errors, []);
+});
+
+it("is open or closed in all of a project's sessions at once", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const { path: first, project } = await startSession(server, page.as);
+	const second = await another(server, page.as, project);
+	const elsewhere = await another(server, page.as);
+	/** Shows a session as a press in the sidebar does, in the same page. */
+	const go = async (address: string) => {
+		const id = address.split("/").at(-1);
+		await browser.click(`[data-coding-rail] [data-coding-row="${id}"]`);
+		await browser.wait(there(`[data-coding-session="${id}"] [data-composer-field]`));
+	};
+	const tab = '[data-coding-view="side:luongnv89.github.pane"]';
+	const add = async () => {
+		await browser.click("[data-coding-add]");
+		const item = '[data-coding-add-item="luongnv89.github.pane"]';
+		await browser.wait(there(item));
+		await browser.settled(item);
+		await browser.click(item);
+		await browser.wait(there('[data-github-item="34"]'));
+	};
+	const close = () => browser.click('[data-pane-close="side:luongnv89.github.pane"]');
+	await page.open(`${first}?app=pi.coding.app`);
+	await browser.wait(there("[data-coding-add]"));
+	assert.equal(await browser.evaluate(there(tab)), false, "nothing opens by itself");
+	await add();
+
+	// The project's other session has it too, its list there before the site answers, and the focus stays on the chat.
+	writeFileSync(join(bin, "hold-gh"), "");
+	await go(second);
+	await browser.wait(there(`${tab} [data-github-item="34"]`));
+	assert.equal(await browser.evaluate(`location.pathname.includes("~side")`), false);
+	rmSync(join(bin, "hold-gh"));
+	await browser.screenshot(join(process.env.SHOTS ?? root, "github-project.png"));
+
+	// Another project's hasn't.
+	await page.open(`${elsewhere}?app=pi.coding.app`);
+	await browser.wait(there("[data-composer-field]"));
+	assert.equal(await browser.evaluate(there(tab)), false);
+	await page.open(`${first}?app=pi.coding.app`);
+	await browser.wait(there(`${tab} [data-github-item="34"]`));
+
+	// Closed in one, closed in all; and it stays so after a reload.
+	await go(second);
+	await browser.wait(there(tab));
+	await close();
+	await browser.wait(`!(${there(tab)})`);
+	await go(first);
+	await browser.wait(`!(${there(tab)})`);
+	await page.open(`${second}?app=pi.coding.app`);
+	await browser.wait(there("[data-composer-field]"));
+	assert.equal(await browser.evaluate(there(tab)), false);
+	assert.deepEqual(browser.errors, []);
+});
+
+it(
+	"keeps the outcome, the list and the focus in reach through long lists, waits and failures",
+	{
+		skip: BROWSER_SKIP,
+	},
+	async () => {
+		const numbers = Array.from({ length: 20 }, (_, at) => 101 + at);
+		const list = (without: readonly number[] = []) =>
+			say(
+				"issues",
+				numbers.filter((number) => !without.includes(number)).map((number) => issue(number, `Issue ${number}`)),
+			);
+		list();
+		const hold = (name: string) => writeFileSync(join(bin, name), "");
+		const go = (name: string) => rmSync(join(bin, name));
+		const real = execFileSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+		writeFileSync(
+			join(bin, "git"),
+			`#!/bin/sh\nhere="$(dirname "$0")"\n${HOLD}\nheld hold-git\nexec "${real}" "$@"\n`,
+		);
+		chmodSync(join(bin, "git"), 0o755);
+
+		page = await openPage({ plugins, as: machineOwner, viewport: { width: 390, height: 844, phone: true } }, context);
+		const { browser, server } = page;
+		const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
+		const { path: at } = await startSession(server, page.as);
+		await page.open(`${at}?app=pi.coding.app`);
+		await browser.wait(there("[data-coding-add]"));
+		await browser.click("[data-coding-add]");
+		await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+		await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+		await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
+		await browser.wait(there('[data-github-list="issues"]'));
+		await browser.click('[data-github-list="issues"]');
+		await browser.wait(there('[data-github-item="120"]'));
+		/** Until no read is out: the button waits while one is. */
+		const idle = () => browser.wait(`!(${there('[data-github-refresh][aria-disabled="true"]')})`);
+		const refresh = async () => {
+			await idle();
+			await browser.click("[data-github-refresh]");
+		};
+		/** Whether what `selector` finds is on screen, nothing over it. */
+		const inView = (selector: string) =>
+			`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { x, y, width, height } = it.getBoundingClientRect(); return height > 0 && it.contains(document.elementFromPoint(x + Math.min(width, 20) / 2, y + height / 2)); })()`;
+
+		assert.equal(await browser.evaluate(ringFits('[data-github-resolve="101"]')), true);
+		// A session on its way: the pressed button keeps the focus and says so, the others wait, and the outcome is in view.
+		hold("hold-git");
+		await browser.click('[data-github-resolve="119"]');
+		await browser.wait(says("Working"));
+		assert.equal(await browser.evaluate(inView("[data-github-said]")), true, "in view beside the last rows");
+		assert.equal(await browser.evaluate(focused('[data-github-resolve="119"][aria-busy="true"]')), true);
+		await browser.click('[data-github-close="119"]');
+		assert.equal(
+			await browser.evaluate(there('[data-github-confirm="close"]')),
+			false,
+			"a waiting button asks nothing",
+		);
+		await picture("working");
+		go("hold-git");
+		await browser.wait(there("[data-github-started]"));
+		assert.equal(await browser.evaluate(inView("[data-github-started]")), true);
+
+		// A closed row hands the focus to the one beside it, and the outcome is read out. The read it cuts short is no error.
+		const close = async (number: number) => {
+			await browser.click(`[data-github-close="${number}"]`);
+			await browser.wait(there('[data-github-confirm="close"]'));
+			await browser.settled('[data-github-confirm="close"]');
+			await browser.click('[data-github-confirm="close"] button:last-of-type');
+			await browser.wait(`!(${there(`[data-github-item="${number}"]`)})`);
+		};
+		const reads = () => asked().filter((line) => line.includes("|repo view")).length;
+		const before = reads();
+		hold("hold-gh");
+		await refresh();
+		while (reads() === before) await new Promise((next) => setTimeout(next, 20));
+		// The site's list is without it from the read that follows the close on.
+		list([119]);
+		await close(119);
+		await browser.wait(focused('[data-github-close="120"]'));
+		await browser.wait(`document.querySelector('[data-elanor-announcer="polite"]')?.textContent === "Closed #119."`);
+		go("hold-gh");
+		await idle();
+		assert.equal(await browser.evaluate(there("[data-github] [data-error-line]")), false);
+		list([119, 120]);
+		await close(120);
+		await browser.wait(focused('[data-github-close="118"]'));
+
+		// A read that fails says so over the list it had, and the checked issues stay checked.
+		await browser.click("[data-github-autopilot]");
+		await browser.click('[data-github-check="101"]');
+		hold("offline");
+		await refresh();
+		await browser.wait(says("Can't read the repository. error connecting to api.github.com"));
+		assert.equal(await browser.evaluate(there('[data-github-check="101"][aria-checked="true"]')), true);
+		await picture("offline");
+		go("offline");
+		await refresh();
+		await browser.wait(`!(${says("Can't read the repository")})`);
+		assert.equal(await browser.evaluate(there('[data-github-check="101"][aria-checked="true"]')), true);
+		assert.deepEqual(browser.errors, []);
+	},
+);
