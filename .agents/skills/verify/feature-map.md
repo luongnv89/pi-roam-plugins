@@ -19,6 +19,20 @@ A skipped test makes its rows UNVERIFIED.
 | F7 | A stranger gets nothing | someone without a role in the session | read the test | `✔ answers the load to who may use the machine, nothing to a stranger` | no | plugins/statusline/test/line.test.ts:107-113 |
 | F8 | The setting turns the figures off | Your settings → Preferences → Statusline | read the test | `✔ shows the speed after an answer, and nothing once turned off` (the figures go and come back without a reload; Pi Roam's own stay) | no | plugins/statusline/test/line.test.ts:159, plugins/statusline/line.tsx:32 |
 
+## Own server
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F9 | One press makes the link | Global → Own server | read the browser test; look at `own-server-off.png` | `✔ makes this machine the server, invites a guest and adds a device, then stops`; the picture shows one button, Make this machine a server, and no link | no | plugins/own-server/test/browser.test.ts, plugins/own-server/device.ts |
+| F10 | Invite someone | `[data-own-server-invite]` | read the browser test; look at `own-server-invite.png` and `own-server-guest.png` | the test of F9; the first shows an invite link, Copy and a QR code, the second asks a guest for a name | no | plugins/own-server/test/browser.test.ts, plugins/own-server/invite.tsx |
+| F11 | Watching by default, a warning for more | `[data-own-server-role]` | read the page test | `✔ invites one person to one session, watching unless chosen otherwise, and warns what taking part means` | no | plugins/own-server/test/settings.test.tsx |
+| F12 | Add my own device | `[data-own-server-device]` | look at `own-server-device.png` | a one-time link and QR code under the words that it signs in as you and is never to be sent to anyone else | no | plugins/own-server/invite.tsx |
+| F13 | On a phone | 390 px wide | look at `own-server-invite-phone.png` | the link, both buttons and the QR code inside the screen, nothing cut | no | plugins/own-server/settings.tsx |
+| F14 | Comes back, and Stop is retried | Tailscale fails | read the test | `✔ keeps the link through a failure, and retries taking the address away` | no | plugins/own-server/test/device.test.ts |
+| F15 | Never over someone else's address or a public one | ports 443, 8443, 10443 | read the tests | `✔ follows the Pi's port, and goes beside what others serve` and `✔ takes away its own address only` | no | plugins/own-server/test/tailscale.test.ts |
+| F16 | Only an owner changes it | an Editor, an Admin | read the tests | `✔ gives an Editor nothing: the server's details are the Admins'` and `✔ shows an Admin who is no owner how it stands, and refuses every change` | no | plugins/own-server/test/server.test.ts |
+| F17 | A server elsewhere, over SSH | Use a server elsewhere (SSH) | read the test | `✔ shares the Pi at the owner's host name through a real tunnel, and stops` | no | plugins/own-server/test/e2e.test.ts |
+
 ## Adding a plugin
 
 Give it a section of its own with the next free IDs, each row graded by a test under its `test/` folder, and by a
