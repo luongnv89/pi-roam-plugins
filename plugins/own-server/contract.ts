@@ -1,4 +1,4 @@
-// The own server kind (`montimage.own-server.server`, data only: every facet imports it): one in Pi, seeded. It says
+// The own server kind (`luongnv89.own-server.server`, data only: every facet imports it): one in Pi, seeded. It says
 // which server of the owner's people reach this Pi through, and how the tunnel to it stands. Manage is an Admin's
 // (people only: an agent never opens the Pi to others); every change is an owner's (`server.ts`), since the tunnel
 // signs in with the owner's SSH keys.

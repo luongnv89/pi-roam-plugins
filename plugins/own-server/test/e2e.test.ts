@@ -89,7 +89,7 @@ afterEach(async () => {
 it("shares the Pi at the owner's host name through a real tunnel, and stops", { skip }, async () => {
 	const owner = await machineOwner(t, context);
 	const port = await freePort();
-	const probe = "/x/montimage.own-server/reach";
+	const probe = "/x/luongnv89.own-server/reach";
 	const page = await t.client(owner, context);
 	const thing = await t.host.root(async (ctx) => {
 		const one = await ctx.get(OneThing, { kind: OwnServerKind.name });

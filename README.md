@@ -102,7 +102,7 @@ More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/ARCHITECTURE.md](do
 
 ### Add a plugin
 
-Make a folder in `plugins/` with a `plugin.json` (its `name` is `montimage.<name>`), a `plugin.ts`, its `server.ts` or
+Make a folder in `plugins/` with a `plugin.json` (its `name` is `luongnv89.<name>`), a `plugin.ts`, its `server.ts` or
 `web.tsx`, a `README.md` and a `test/` folder. The root `package.json` serves every plugin: dependencies, checks and tests.
 Then add a row to the [table above](#plugins).
 

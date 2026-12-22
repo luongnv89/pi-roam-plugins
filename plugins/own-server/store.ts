@@ -1,4 +1,4 @@
-// The own server's store and the keeper of its tunnel (`montimage.own-server.keeper`, server only; `server.ts` checks
+// The own server's store and the keeper of its tunnel (`luongnv89.own-server.keeper`, server only; `server.ts` checks
 // who may change it). While the switch is on it keeps the tunnel up, trying again with a growing wait, lets the HTTP
 // server answer the host name, and names it as this Pi's public address, where invite links open. Off, none of the
 // three holds: the Pi answers on this device alone.

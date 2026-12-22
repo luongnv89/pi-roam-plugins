@@ -1,4 +1,4 @@
-// What the page asks the server for (`montimage.statusline.status`): the load and host name of the machine a session works on. The rest
+// What the page asks the server for (`luongnv89.statusline.status`): the load and host name of the machine a session works on. The rest
 // of the line comes from what the page already holds. Data only.
 import { method, nul, num, obj, opt, Server, SessionId, type Static, str, union } from "@earendil-works/pi-roam/v1";
 import { MachineId } from "@earendil-works/pi-roam/v1/environments";

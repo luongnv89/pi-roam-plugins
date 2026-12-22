@@ -1,4 +1,4 @@
-// What the pane and the server say to each other (`montimage.github.panel`): the repository a folder is in with its open
+// What the pane and the server say to each other (`luongnv89.github.panel`): the repository a folder is in with its open
 // pull requests and issues, a merge, a close, and a session started on them. Data only: every facet imports it.
 //
 // GitLab's merge requests are "pulls" here too; `ref` is how a number is written there (`#12`, `!12`).

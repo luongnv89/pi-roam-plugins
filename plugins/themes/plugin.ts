@@ -2,4 +2,4 @@
 
 import { plugin } from "@earendil-works/pi-roam/v1";
 
-export const themesPlugin = plugin("montimage.themes");
+export const themesPlugin = plugin("luongnv89.themes");

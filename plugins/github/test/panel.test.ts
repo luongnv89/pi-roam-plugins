@@ -312,9 +312,9 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await page.open(`${at}?app=pi.coding.app`);
 	await browser.wait(there("[data-coding-add]"));
 	await browser.click("[data-coding-add]");
-	await browser.wait(there('[data-coding-add-item="montimage.github.pane"]'));
-	await browser.settled('[data-coding-add-item="montimage.github.pane"]');
-	await browser.click('[data-coding-add-item="montimage.github.pane"]');
+	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
 
 	await browser.wait(there('[data-github-item="34"]'));
 	await browser.wait(there('[data-github-site="minor"]'));
@@ -398,16 +398,16 @@ it("is open or closed in all of a project's sessions at once", { skip: BROWSER_S
 		await browser.click(`[data-coding-rail] [data-coding-row="${id}"]`);
 		await browser.wait(there(`[data-coding-session="${id}"] [data-composer-field]`));
 	};
-	const tab = '[data-coding-view="side:montimage.github.pane"]';
+	const tab = '[data-coding-view="side:luongnv89.github.pane"]';
 	const add = async () => {
 		await browser.click("[data-coding-add]");
-		const item = '[data-coding-add-item="montimage.github.pane"]';
+		const item = '[data-coding-add-item="luongnv89.github.pane"]';
 		await browser.wait(there(item));
 		await browser.settled(item);
 		await browser.click(item);
 		await browser.wait(there('[data-github-item="34"]'));
 	};
-	const close = () => browser.click('[data-pane-close="side:montimage.github.pane"]');
+	const close = () => browser.click('[data-pane-close="side:luongnv89.github.pane"]');
 	await page.open(`${first}?app=pi.coding.app`);
 	await browser.wait(there("[data-coding-add]"));
 	assert.equal(await browser.evaluate(there(tab)), false, "nothing opens by itself");
@@ -470,9 +470,9 @@ it(
 		await page.open(`${at}?app=pi.coding.app`);
 		await browser.wait(there("[data-coding-add]"));
 		await browser.click("[data-coding-add]");
-		await browser.wait(there('[data-coding-add-item="montimage.github.pane"]'));
-		await browser.settled('[data-coding-add-item="montimage.github.pane"]');
-		await browser.click('[data-coding-add-item="montimage.github.pane"]');
+		await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+		await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+		await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
 		await browser.wait(there('[data-github-list="issues"]'));
 		await browser.click('[data-github-list="issues"]');
 		await browser.wait(there('[data-github-item="120"]'));

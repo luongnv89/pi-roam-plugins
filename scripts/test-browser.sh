@@ -14,4 +14,6 @@ if [ -z "${CHROMIUM_BIN:-}" ]; then
   exit 1
 fi
 export CHROMIUM_BIN PI_ROAM_BROWSER_TESTS=1
+# Pictures show a made-up owner, not this machine's user.
+if [ -n "${SHOTS:-}" ]; then export NODE_OPTIONS="${NODE_OPTIONS:-} --import=./scripts/shots-name.mjs"; fi
 exec npm test

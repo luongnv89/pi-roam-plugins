@@ -30,7 +30,8 @@ load the new code by themselves.
 
 - A plugin's page under Plugins shows what failed to load and the errors its pages hit.
 - A browser test that times out names the wait it stopped in and saves a screenshot (`PI_ROAM_SHOTS` says where).
-- Pictures of the browser tests: `SHOTS=/some/folder npm run test:browser`.
+- Pictures of the browser tests: `SHOTS=/some/folder npm run test:browser`. They show a made-up owner in place of your
+  machine's user.
 
 ## Checks
 

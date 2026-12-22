@@ -1,3 +1,9 @@
+## [0.3.0]
+
+### Changed
+
+- Renamed to `luongnv89.statusline`: Pi takes it for a new plugin, so turn it off again in your preferences if it was off.
+
 ## [0.2.0]
 
 ### Added

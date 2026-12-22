@@ -5,7 +5,7 @@ import { bool, nul, union } from "@earendil-works/pi-roam/v1";
 import { plugin } from "@earendil-works/pi-roam/v1/web";
 import type { RepoRead } from "./contract.ts";
 
-const githubWeb = plugin("montimage.github");
+const githubWeb = plugin("luongnv89.github");
 
 export const GithubPaneToken = githubWeb.sidePart<undefined>("pane");
 

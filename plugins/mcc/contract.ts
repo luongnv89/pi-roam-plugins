@@ -1,4 +1,4 @@
-// What the page asks the server for (`montimage.mcc.usage`): the accounts mcc manages on the device Pi runs on, their
+// What the page asks the server for (`luongnv89.mcc.usage`): the accounts mcc manages on the device Pi runs on, their
 // usage, and that device's load. For the owner alone: the accounts are theirs, and a refresh signs in with them. Data only.
 
 import { arr, bool, method, nul, num, obj, oneOf, Server, type Static, str, union } from "@earendil-works/pi-roam/v1";

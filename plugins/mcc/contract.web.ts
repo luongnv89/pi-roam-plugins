@@ -6,7 +6,7 @@ import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { plugin, type SlotValue } from "@earendil-works/pi-roam/v1/web";
 import type { Usage } from "./contract.ts";
 
-const mccWeb = plugin("montimage.mcc");
+const mccWeb = plugin("luongnv89.mcc");
 
 export const UsagePaneToken = mccWeb.sidePart<undefined>("pane");
 

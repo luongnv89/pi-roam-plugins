@@ -221,7 +221,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	assert.equal(await browser.evaluate(fits("[data-mcc-sidebar]")), true);
 
 	await browser.click("[data-coding-add]");
-	const entry = '[data-coding-add-item="montimage.mcc.pane"]';
+	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
 	await browser.wait(there(entry));
 	await browser.settled(entry);
 	await browser.click(entry);
@@ -280,12 +280,12 @@ it("is open or closed in every session at once", { skip: BROWSER_SKIP }, async (
 	// Each in a project of its own.
 	const { path: first } = await setUp(server, page.as);
 	const { path: second } = await setUp(server, page.as);
-	const view = '[data-coding-view="side:montimage.mcc.pane"]';
+	const view = '[data-coding-view="side:luongnv89.mcc.pane"]';
 	await page.open(first);
 	await browser.wait(there("[data-composer-field]"));
 	assert.equal(await browser.evaluate(there(view)), false, "nothing opens by itself");
 	await browser.click("[data-coding-add]");
-	const entry = '[data-coding-add-item="montimage.mcc.pane"]';
+	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
 	await browser.wait(there(entry));
 	await browser.settled(entry);
 	await browser.click(entry);
@@ -294,7 +294,7 @@ it("is open or closed in every session at once", { skip: BROWSER_SKIP }, async (
 	await page.open(second);
 	await browser.wait(there(`${view} [data-mcc-account="work"]`));
 	assert.equal(await browser.evaluate(`location.pathname.includes("~side")`), false, "the focus stays on the chat");
-	await browser.click('[data-pane-close="side:montimage.mcc.pane"]');
+	await browser.click('[data-pane-close="side:luongnv89.mcc.pane"]');
 	await browser.wait(`!(${there(view)})`);
 
 	await page.open(first);
@@ -314,7 +314,7 @@ it("leaves the sidebar as it is without mcc", { skip: BROWSER_SKIP }, async () =
 	const { path } = await setUp(server, page.as);
 	await page.open(path);
 	await browser.click("[data-coding-add]");
-	const entry = '[data-coding-add-item="montimage.mcc.pane"]';
+	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
 	await browser.wait(there(entry));
 	await browser.settled(entry);
 	await browser.click(entry);
