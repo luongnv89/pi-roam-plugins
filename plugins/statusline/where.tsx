@@ -52,9 +52,10 @@ function Place({ session, conversation }: { readonly session: SessionId; readonl
 
 type PartProps = { readonly name: "machine" | "project" | "folder"; readonly text: string; readonly title: string };
 
+/** One name, maybe cut: assistive technology reads `title` in its place (an image's label stands for all it holds). */
 function Part({ name, text, title }: PartProps) {
 	return (
-		<span className={styles.part} data-statusline-where-part={name} title={title}>
+		<span aria-label={title} className={styles.part} data-statusline-where-part={name} role="img" title={title}>
 			<span className={styles.text}>
 				<bdi>{text}</bdi>
 			</span>
