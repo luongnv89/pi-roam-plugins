@@ -1,6 +1,6 @@
 name: CI
 
-# Private repository: pull requests only, one job. The hooks run everything locally; this proves they were not bypassed.
+# Pull requests only: the hooks run everything locally; this proves they were not bypassed.
 on:
   pull_request:
     branches: [main]
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Public: a free parallel leg per hook stage. Private: one billed leg, commit stage first.
+        # While the repository is public: a free parallel leg per hook stage. If private: one billed leg, commit stage first.
         stages: ${{ fromJSON(github.event.repository.visibility == 'public' && '["pre-commit", "pre-push"]' || '["pre-commit pre-push"]') }}
     steps:
       - uses: actions/checkout@v7
