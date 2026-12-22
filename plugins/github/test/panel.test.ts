@@ -1,0 +1,349 @@
+// The pane on a real server, in a real git repository, with a stand-in for gh on the PATH and for githubstatus.com:
+// who is answered, a session started with its first message, and (when browser tests are asked for) the whole pane.
+import "./own-repositories.ts";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { afterEach, beforeEach, it, mock } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+	type Ctx,
+	BACKGROUND_CONTEXT as context,
+	type FolderPath,
+	type PiRoamPrincipal,
+	type SessionId,
+	sessionOf,
+	until,
+	Workspace,
+	type WorkspaceId,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
+import { Project } from "@earendil-works/pi-roam/v1/coding";
+import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { makeWorkspace, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	BROWSER_SKIP,
+	ids,
+	owner as machineOwner,
+	type OpenedPage,
+	openPage,
+	type PagePerson,
+	person,
+	TEST_MODEL_PROVIDER,
+	type TestServer,
+	testModelProvider,
+	testServer,
+	within,
+} from "@earendil-works/pi-roam/v1/testing";
+import { Panel } from "../contract.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const plugins = [TEST_MODEL_PROVIDER, ROOT];
+const HEAD = "c".repeat(40);
+
+/** Answers from files beside it, and writes down what it was asked. */
+const GH = `#!/bin/sh
+here="$(dirname "$0")"
+echo "$PWD|$*" >> "$here/asked"
+case "$1 $2" in
+	"repo view") cat "$here/repo.json" ;;
+	"pr list") cat "$here/pulls.json" ;;
+	"issue list") cat "$here/issues.json" ;;
+	"pr view") if [ -e "$here/merged" ]; then cat "$here/after.json"; else cat "$here/before.json"; fi ;;
+	"pr merge") touch "$here/merged"; echo '[]' > "$here/pulls.json" ;;
+	"issue close")
+		if [ "$3" = 9 ]; then echo "GraphQL: no rights to close it" >&2; exit 1; fi ;;
+	"api --hostname") ;;
+	*) echo "unknown $*" >&2; exit 1 ;;
+esac
+`;
+
+const pull = {
+	number: 34,
+	title: "Keep the session when a tab closes",
+	body: "Closing a tab dropped its **session**. It now stays until the window goes.",
+	author: { login: "ann" },
+	isDraft: false,
+	headRefName: "keep-session",
+	headRefOid: HEAD,
+	updatedAt: "2026-12-20T10:00:00Z",
+	url: "https://github.com/acme/app/pull/34",
+	reviewDecision: "APPROVED",
+	statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
+};
+const issue = (number: number, title: string) => ({
+	number,
+	title,
+	body: "Steps to see it: open two windows, then close the first.",
+	author: { login: "bo" },
+	labels: [{ name: "bug", color: "d73a4a" }],
+	updatedAt: "2026-12-21T10:00:00Z",
+	url: `https://github.com/acme/app/issues/${number}`,
+});
+
+let root: string;
+let folder: FolderPath;
+let bin: string;
+let t: TestServer | undefined;
+let page: OpenedPage | undefined;
+const path = process.env.PATH;
+
+const asked = () => (existsSync(join(bin, "asked")) ? readFileSync(join(bin, "asked"), "utf8").trim().split("\n") : []);
+const say = (name: string, json: unknown) => writeFileSync(join(bin, `${name}.json`), JSON.stringify(json));
+
+beforeEach(() => {
+	root = realpathSync(mkdtempSync(join(tmpdir(), "github-panel-")));
+	folder = ids.folder(join(root, "app"));
+	bin = join(root, "bin");
+	mkdirSync(join(folder, "src"), { recursive: true });
+	mkdirSync(bin);
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: folder, stdio: "pipe" });
+	git("init", "-b", "main");
+	git("remote", "add", "origin", "https://github.com/acme/app.git");
+	writeFileSync(join(bin, "gh"), GH);
+	chmodSync(join(bin, "gh"), 0o755);
+	say("repo", {
+		nameWithOwner: "acme/app",
+		url: "https://github.com/acme/app",
+		squashMergeAllowed: true,
+		deleteBranchOnMerge: false,
+		defaultBranchRef: { name: "main" },
+	});
+	say("pulls", [pull]);
+	say("issues", [issue(12, "The second window forgets its theme"), issue(9, "Search misses accents")]);
+	const facts = { headRefName: "keep-session", baseRefName: "main", isCrossRepository: false };
+	say("before", { ...facts, state: "OPEN" });
+	say("after", { ...facts, state: "MERGED" });
+	process.env.PATH = `${bin}${delimiter}${path}`;
+	// The temporary folder may itself be in a repository.
+	process.env.GIT_CEILING_DIRECTORIES = dirname(root);
+	const real = globalThis.fetch;
+	mock.method(globalThis, "fetch", (input: string | URL | Request, init?: RequestInit) => {
+		const url = new URL(input instanceof Request ? input.url : input);
+		if (url.host !== "www.githubstatus.com") return real(input, init);
+		return Promise.resolve(Response.json({ status: { indicator: "minor" } }));
+	});
+});
+afterEach(async () => {
+	await page?.close(context);
+	await t?.close(context);
+	page = undefined;
+	t = undefined;
+	mock.restoreAll();
+	process.env.PATH = path;
+	delete process.env.GIT_CEILING_DIRECTORIES;
+	rmSync(root, { recursive: true, force: true });
+});
+
+type Started = {
+	readonly session: SessionId;
+	readonly project: WorkspaceId;
+	readonly machine: MachineId;
+	readonly path: string;
+	readonly model: ModelChoice;
+};
+
+/** A session of `owner`'s in a project working in the repository. */
+async function startSession(on: TestServer, owner: PagePerson): Promise<Started> {
+	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => on.host.root(fn, context);
+	const by = { kind: "person", person: owner.person } as const;
+	const project = await asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const pi = await things.pi({}, ctx);
+		return (await makeWorkspace(things, Project, { workspace: pi, name: "Work", input: { folder }, by }, ctx))
+			.workspace;
+	});
+	const provider = await testModelProvider(on, { workspace: project, by: owner, script: ["On it."] }, context);
+	const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
+	return asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const made = await makeWorkspace(
+			things,
+			SessionWorkspace,
+			{ workspace: project, name: "Try", input: { model }, by },
+			ctx,
+		);
+		const device = await ctx.get(OneThing, { kind: ThisDevice.name });
+		const machine = await until(device.thing, (id) => id !== null, within("this device", ctx));
+		const pi = await things.pi({}, ctx);
+		return {
+			session: sessionOf(made.workspace),
+			project,
+			model,
+			machine: machine as MachineId,
+			path: `/w/${pi}/${project}/${made.workspace}`,
+		};
+	});
+}
+
+/** `fn` with `who`'s panel of `session`. */
+async function withPanel<T>(
+	who: PagePerson,
+	session: SessionId,
+	fn: (panel: Awaited<ReturnType<typeof hold>>, ctx: Ctx) => Promise<T>,
+): Promise<T> {
+	return (await t!.client(who, context)).root(async (ctx) => fn(await hold(ctx, session), ctx), context);
+}
+const hold = (ctx: Ctx, session: SessionId) => ctx.get(Panel, { session });
+
+it("reads the repository for who may use its machine, from any folder in it, and nobody else", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, project, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const read = await panel.read({ at: { machine, folder: join(folder, "src") } }, ctx);
+		assert.ok(read.kind === "ready");
+		assert.deepEqual([read.repo.name, read.repo.method, read.repo.dotCom], ["acme/app", "squash", true]);
+		assert.deepEqual([read.repo.pulls[0]?.ref, read.repo.issues.map(({ number }) => number)], ["#34", [12, 9]]);
+		assert.equal(await panel.status({}, ctx), "minor");
+		assert.deepEqual(await panel.read({ at: { machine, folder: root } }, ctx), { kind: "none", why: "repository" });
+	});
+	assert.ok(
+		asked().every((line) => line.startsWith(`${folder}|`)),
+		"gh runs in the repository's top folder",
+	);
+	const before = asked().length;
+	const viewer = await person(t, { name: "Bo", in: [project], role: "viewer" }, context);
+	const stranger = await person(t, { name: "Cy" }, context);
+	for (const who of [viewer, stranger])
+		await assert.rejects(withPanel(who, session, (panel, ctx) => panel.read({ at: { machine, folder } }, ctx)));
+	assert.equal(asked().length, before, "no program ran for them");
+});
+
+it("says why a site can't be read, and an issue can't be closed", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const at = { machine, folder };
+		await assert.rejects(panel.close({ at, number: 9 }, ctx), /no rights to close it/);
+		await panel.close({ at, number: 12 }, ctx);
+		assert.equal(asked().at(-1), `${folder}|issue close 12`);
+		writeFileSync(join(bin, "gh"), "#!/bin/sh\necho 'To get started, run: gh auth login' >&2\nexit 4\n");
+		const read = await panel.read({ at }, ctx);
+		assert.deepEqual(read, { kind: "failed", details: "To get started, run: gh auth login", dotCom: true });
+	});
+});
+
+it("starts a session beside this one, in the repository, with the prompt as the person's message", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, project, machine, model } = await startSession(t, owner);
+	const ask = {
+		model,
+		at: { machine, folder: join(folder, "src") },
+		action: "resolve" as const,
+		numbers: [12],
+		label: "Fix",
+		template: "Fix issue #{number}.",
+	};
+	const started = await withPanel(owner, session, async (panel, ctx) => {
+		await assert.rejects(panel.start({ ...ask, template: "Fix it." }, ctx));
+		const { session: made } = await panel.start(ask, ctx);
+		const { info } = withTicks(await ctx.get(Workspace, { workspace: made }), "rename")!;
+		assert.deepEqual([info.value.name, info.value.parent], ["Fix #12", project]);
+		return made;
+	});
+	await t.host.root(
+		async (ctx) => {
+			const control = await ctx.get(SessionControl, { session: started });
+			for (;;) {
+				const { state, answers } = await control.answer({ entries: 20 }, ctx);
+				if (state === "idle" && answers.length > 0) {
+					assert.deepEqual(answers.at(-1)?.author, { kind: "person", person: owner.person, name: owner.name });
+					break;
+				}
+				await new Promise((next) => setTimeout(next, 50));
+			}
+		},
+		within("the answer", context),
+	);
+});
+
+const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
+const says = (text: string) => `document.querySelector("[data-github]")?.textContent.includes(${JSON.stringify(text)})`;
+
+it("shows the lists, merges, closes, starts sessions and keeps its settings", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
+	const { path: at } = await startSession(server, page.as);
+	await page.open(`${at}?app=pi.coding.app`);
+	await browser.wait(there("[data-coding-add]"));
+	await browser.click("[data-coding-add]");
+	await browser.wait(there('[data-coding-add-item="montimage.github.pane"]'));
+	await browser.settled('[data-coding-add-item="montimage.github.pane"]');
+	await browser.click('[data-coding-add-item="montimage.github.pane"]');
+
+	await browser.wait(there('[data-github-item="34"]'));
+	await browser.wait(there('[data-github-site="minor"]'));
+	await browser.wait(there("[data-composer-field]"));
+	await picture("pulls");
+	await browser.click('[data-github-list="issues"]');
+	await browser.wait(there('[data-github-item="12"]'));
+	await picture("issues");
+
+	// A close the site refuses says why, in the question itself.
+	await browser.click('[data-github-close="9"]');
+	await browser.wait(there('[data-github-confirm="close"]'));
+	assert.ok(!asked().some((line) => line.includes("issue close")), "asks before it closes");
+	await browser.click('[data-github-confirm="close"] button:last-of-type');
+	await browser.wait(`document.body.textContent.includes("no rights to close it")`);
+	await browser.escape();
+	await browser.wait(`!(${there('[data-github-confirm="close"]')})`);
+
+	await browser.click('[data-github-settings=""]');
+	await browser.wait(there("[data-github-settings-sheet]"));
+	await browser.type('[data-github-prompt="autopilot"]', "Do {numbers} now.");
+	await browser.wait(there('[data-github-save="autopilot"]'));
+	await picture("settings");
+	await browser.click('[data-github-save="autopilot"]');
+	await browser.wait(`!(${there('[data-github-save="autopilot"]')})`);
+	await browser.escape();
+	await browser.wait(`!(${there("[data-github-settings-sheet]")})`);
+
+	await browser.click("[data-github-autopilot]");
+	await browser.click('[data-github-check="9"]');
+	await browser.click('[data-github-check="12"]');
+	await browser.wait(`document.querySelector("[data-github-start]").textContent.includes("2")`);
+	await picture("autopilot");
+	await browser.click("[data-github-start]");
+	await browser.wait(there("[data-github-started]"));
+
+	await browser.click('[data-github-list="pulls"]');
+	await browser.click('[data-github-merge="34"]');
+	await browser.wait(there('[data-github-confirm="merge"]'));
+	await browser.settled('[data-github-confirm="merge"]');
+	await picture("merge");
+	await browser.click('[data-github-confirm="merge"] button:last-of-type');
+	await browser.wait(says("Merged #34; deleted the branch keep-session"));
+	await browser.wait(`!(${there('[data-github-item="34"]')})`);
+	assert.ok(asked().some((line) => line.endsWith(`pr merge 34 --squash --match-head-commit ${HEAD}`)));
+
+	await browser.click('[data-github-list="issues"]');
+	await browser.click('[data-github-resolve="12"]');
+	await browser.wait(there("[data-github-started]"));
+	await browser.click("[data-github-started]");
+	await browser.wait(`document.body.textContent.includes("On it.")`);
+	assert.equal(await browser.evaluate(`document.body.textContent.includes("Resolve issue #12")`), true);
+	await browser.back();
+	await browser.wait(there('[data-github-item="12"]'));
+	await browser.size({ width: 390, height: 844, phone: true });
+	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+	await browser.wait(there('[data-github-item="12"]'));
+	await picture("phone");
+	assert.deepEqual(browser.errors, []);
+});

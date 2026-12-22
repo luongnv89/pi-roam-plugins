@@ -1,0 +1,65 @@
+// The repository as the pane shows it: read as it opens, every two minutes while the page is visible, and when asked.
+// The last answer stays while the next is out. What was merged or closed here leaves at once, also from a read that
+// was already under way.
+
+import { type Context, withAbortSignal } from "@earendil-works/pi-roam/v1";
+import { useAction } from "@earendil-works/pi-roam/v1/web";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
+import type { RepoRead } from "./contract.ts";
+import type { List } from "./preferences.ts";
+
+const EVERY_MS = 120_000;
+
+export type RepoShown = {
+	/** `undefined` until the first answer. */
+	readonly read: RepoRead | undefined;
+	readonly error: string | undefined;
+	readonly reading: boolean;
+	readonly refresh: () => void;
+	/** Takes `number` out of `list`, then reads again. */
+	readonly remove: (list: List, number: number) => void;
+};
+
+type Gone = { readonly list: List; readonly number: number; readonly before: number };
+
+export function useRepo(load: ((ctx: Context) => Promise<RepoRead>) | undefined): RepoShown {
+	const action = useAction();
+	const [asked, setAsked] = useState(0);
+	const [answer, setAnswer] = useState<{ readonly asked: number; readonly read: RepoRead }>();
+	const [gone, setGone] = useState<readonly Gone[]>([]);
+	const ready = load !== undefined;
+	const ask = useEffectEvent((signal: AbortSignal) => action.overlap((ctx) => load!(withAbortSignal(signal, ctx))));
+	useEffect(() => {
+		if (!ready) return;
+		const superseded = new AbortController();
+		void ask(superseded.signal).then((result) => {
+			if (!superseded.signal.aborted && result.kind === "done") setAnswer({ asked, read: result.value });
+		});
+		return () => superseded.abort();
+	}, [ready, asked]);
+	useEffect(() => {
+		const timer = setInterval(() => {
+			if (!document.hidden) setAsked((count) => count + 1);
+		}, EVERY_MS);
+		return () => clearInterval(timer);
+	}, []);
+	const read = useMemo((): RepoRead | undefined => {
+		if (answer?.read.kind !== "ready") return answer?.read;
+		const { repo } = answer.read;
+		const left = (list: List) => (item: { readonly number: number }) =>
+			!gone.some((each) => each.list === list && each.number === item.number && answer.asked <= each.before);
+		return {
+			kind: "ready",
+			repo: { ...repo, pulls: repo.pulls.filter(left("pulls")), issues: repo.issues.filter(left("issues")) },
+		};
+	}, [answer, gone]);
+	const refresh = useCallback(() => setAsked((count) => count + 1), []);
+	const remove = useCallback(
+		(list: List, number: number) => {
+			setGone((now) => [...now, { list, number, before: asked }]);
+			refresh();
+		},
+		[asked, refresh],
+	);
+	return { read, error: action.error, reading: action.pending, refresh, remove };
+}

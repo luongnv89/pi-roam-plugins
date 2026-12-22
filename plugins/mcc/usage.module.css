@@ -1,0 +1,227 @@
+/* The usage panel and the sidebar's accounts. */
+.pane {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-block-size: 0;
+	min-inline-size: 0;
+	overflow: auto;
+	container-type: inline-size;
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.head {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.tools {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	margin-inline-start: auto;
+}
+
+.note,
+.quiet,
+.old,
+.left {
+	color: var(--semantic-color-text-secondary);
+}
+
+.old,
+.left {
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.table {
+	flex: none;
+	border-collapse: collapse;
+	inline-size: 100%;
+	text-align: start;
+	white-space: nowrap;
+}
+
+.table :is(th, td) {
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	padding-inline: 0 var(--semantic-dimension-space-padding-medium);
+	text-align: start;
+}
+
+.table thead th {
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.table tbody th {
+	font-weight: inherit;
+}
+
+.table tbody tr {
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+.table td[data-old] {
+	opacity: 0.6;
+}
+
+.name[data-usual],
+.lineName[data-usual] {
+	color: var(--semantic-color-text-link);
+}
+
+.here {
+	display: inline-block;
+	color: var(--semantic-color-text-positive);
+	inline-size: 1.2em;
+}
+
+.limit {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.bar {
+	overflow: hidden;
+	flex: none;
+	border-radius: var(--semantic-dimension-radius-full);
+	background-color: var(--semantic-color-background-fill-secondary);
+	block-size: 0.5em;
+	inline-size: clamp(2rem, 9cqi, 8rem);
+}
+
+.bar > span {
+	display: block;
+	background-color: currentcolor;
+	block-size: 100%;
+}
+
+.trouble {
+	flex: none;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.load {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: 0 var(--semantic-dimension-space-gap-medium);
+	margin: 0;
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.load > div {
+	display: flex;
+	gap: 0.5em;
+}
+
+.load dt {
+	color: var(--semantic-color-text-secondary);
+}
+
+.load dd {
+	margin: 0;
+}
+
+:is(.pane, .section) [data-level="good"] {
+	color: var(--semantic-color-text-positive);
+}
+
+:is(.pane, .section) [data-level="warning"] {
+	color: var(--semantic-color-text-warning);
+}
+
+:is(.pane, .section) [data-level="bad"] {
+	color: var(--semantic-color-text-negative);
+}
+
+:is(.pane, .section) [data-level="quiet"] {
+	color: var(--semantic-color-text-secondary);
+}
+
+/* Narrower, the bars go first: each percent stands beside its own. */
+@container (inline-size < 34rem) {
+	.bar {
+		display: none;
+	}
+}
+
+@container (inline-size < 24rem) {
+	.table :is(th, td) {
+		padding-inline-end: var(--semantic-dimension-space-padding-small);
+	}
+
+	.left {
+		display: none;
+	}
+}
+
+.section {
+	display: flex;
+	flex-direction: column;
+	padding-block: var(--semantic-dimension-space-padding-small);
+	padding-inline: var(--semantic-dimension-space-padding-x-large) var(--semantic-dimension-space-padding-large);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.sectionHead {
+	display: flex;
+	white-space: nowrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.sectionTitle {
+	overflow: hidden;
+	flex: 1;
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.accounts {
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.accounts li {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	white-space: nowrap;
+}
+
+.accounts li > :nth-child(2):not(:last-child) {
+	min-inline-size: 4.5em;
+}
+
+.accounts li > :last-child {
+	min-inline-size: 4.5em;
+}
+
+.lineName {
+	overflow: hidden;
+	flex: 1;
+	min-inline-size: 0;
+	text-overflow: ellipsis;
+}
+
+/* On a phone the view reaches the screen's edges. */
+@media (width < 48rem) {
+	.pane {
+		padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	}
+}

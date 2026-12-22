@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "montimage.mcc",
+	"version": "0.1.0",
+	"title": "mcc usage",
+	"description": "The 5-hour and weekly Claude Code usage of every mcc account, in the sidebar and in a side view with this device's load."
+}

@@ -9,6 +9,8 @@ Plugins for [Pi Roam](https://pi.dev). For extensions of the Pi terminal agent, 
 | --- | --- |
 | [Statusline](plugins/statusline/README.md) | CPU, memory, context zone and response speed in the row under the message box |
 | [Own server](plugins/own-server/README.md) | Let others join your Pi without Radius: one button shares it in your Tailscale network, or an SSH tunnel through a server of yours |
+| [GitHub](plugins/github/README.md) | A session's open pull requests and issues, from GitHub or GitLab: resolve and review them with a new session, merge, close |
+| [mcc usage](plugins/mcc/README.md) | The 5-hour and weekly Claude Code usage of every [mcc](https://github.com/luongnv89/mcc) account, in the sidebar and in a panel |
 
 ## Installation
 
@@ -26,6 +28,8 @@ CPU 42%  MEM 68%  😐 Dump  135 tps
 
 Own server shares nothing until you press **Make this machine a server** in Global → Own server; from there you invite people
 or add your own devices.
+
+GitHub and Claude usage are views of a session: press **+** beside its tabs. The accounts also stand in the sidebar.
 
 ## Develop
 

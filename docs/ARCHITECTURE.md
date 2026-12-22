@@ -36,3 +36,20 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 - **On the page** (`settings.tsx`, `invite.tsx`): the button, the link, and two ways in kept apart: an invite to one session
   (watching by default, one person, one day) and a one-time sign-in for the owner's own device.
 - **In tests** Tailscale is a stand-in and sshd one of the test's own; no real tailnet or server is touched.
+
+## GitHub
+
+- **On the server** (`server.ts`): `Panel` runs `git`, `gh` and `glab` on the session's own machine (`run.ts`), in the
+  repository's top folder, only for people with Use of that machine. `forge.ts` turns either site's JSON into one shape.
+- **A merge** (`merge.ts`) takes only the commit the person saw, reads the pull request again itself, and then tidies up.
+  Once started, a merge or a close is finished even if the page closes.
+- **A session it starts** (`start.ts`) is made as the asking person, so their rights decide; only numbers are filled into
+  its prompt (`prompts.ts`), never a title or a description.
+- **On the page** (`pane.tsx`, `rows.tsx`, `settings.tsx`): a side view of the session. The choices are preferences.
+
+## mcc usage
+
+- **On the server** (`server.ts`): `MccUsage`, for owners only, since the accounts are theirs. `mcc.ts` shares one reading
+  among all pages and runs one live lookup at a time, only when asked. It runs on the device Pi runs on.
+- **The device's load** (`load.ts`, `system.ts`) and Claude Code's state (`status.ts`) are shared readings too.
+- **On the page**: `sidebar.tsx` is a group of the coding rail, `pane.tsx` a side view of a session.

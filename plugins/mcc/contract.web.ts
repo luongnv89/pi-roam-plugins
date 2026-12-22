@@ -1,0 +1,14 @@
+// The page contract: the side entry's token, so another part of the page can open the panel beside a conversation, and
+// what the plugin's own parts share.
+
+import { plugin } from "@earendil-works/pi-roam/v1/web";
+import type { Usage } from "./contract.ts";
+
+const mccWeb = plugin("montimage.mcc");
+
+export const UsagePaneToken = mccWeb.sidePart<undefined>("pane");
+
+/** What the page's last live lookup answered, shown at once by the sidebar and every panel; `null`: none yet. */
+export const Refreshed = mccWeb.pageSlot<{ readonly at: number; readonly usage: Usage } | null>("refreshed", {
+	initial: null,
+});

@@ -33,6 +33,33 @@ A skipped test makes its rows UNVERIFIED.
 | F16 | Only an owner changes it | an Editor, an Admin | read the tests | `✔ gives an Editor nothing: the server's details are the Admins'` and `✔ shows an Admin who is no owner how it stands, and refuses every change` | no | plugins/own-server/test/server.test.ts |
 | F17 | A server elsewhere, over SSH | Use a server elsewhere (SSH) | read the test | `✔ shares the Pi at the owner's host name through a real tunnel, and stops` | no | plugins/own-server/test/e2e.test.ts |
 
+## GitHub
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F19 | Open pull requests | a session's **+** → GitHub | read the browser test; look at `github-pulls.png` | `✔ shows the lists, merges, closes, starts sessions and keeps its settings`; the picture shows the repository's name, GitHub's state, and a pull request with its title, description, number, author, branch, `Approved` and ✓ | no | plugins/github/test/panel.test.ts, plugins/github/rows.tsx |
+| F20 | Open issues | the pane's **Issues** | look at `github-issues.png` | two issues with their label, each with Resolve and Close | no | plugins/github/rows.tsx |
+| F21 | Resolve and review with a new session | `[data-github-resolve]`, `[data-github-review]` | read the tests | the test of F19, and `✔ starts a session beside this one, in the repository, with the prompt as the person's message` | no | plugins/github/start.ts |
+| F22 | Auto-pilot on checked issues | `[data-github-autopilot]` | look at `github-autopilot.png` | both issues checked, `Start on 2`, no Resolve or Close | no | plugins/github/pane.tsx |
+| F23 | Merge asks first | `[data-github-merge]` | read the test; look at `github-merge.png` | the test of F19; the picture asks `Merge #34?`, saying how it merges and what becomes of the branch | no | plugins/github/rows.tsx |
+| F24 | After a merge | a real git repository | read the tests | `✔ merges the commit the person saw, deletes its branch and ends on an up-to-date default branch`, `✔ refuses a branch that moved since, saying why, and touches nothing` and `✔ leaves uncommitted work where it is, and the branch with it` | no | plugins/github/test/merge.test.ts, plugins/github/merge.ts |
+| F25 | A refusal is said | an issue the site won't close | read the test | `✔ says why a site can't be read, and an issue can't be closed` | no | plugins/github/server.ts |
+| F26 | Only who may use the machine | a Viewer, a stranger | read the test | `✔ reads the repository for who may use its machine, from any folder in it, and nobody else` | no | plugins/github/server.ts |
+| F27 | Settings | `[data-github-settings]` | look at `github-settings.png` | each button with its label and prompt, the plugin's own shown where empty | no | plugins/github/settings.tsx |
+| F28 | On a phone | 390 px wide | look at `github-phone.png` | rows and buttons inside the screen, nothing cut | no | plugins/github/pane.module.css |
+
+## mcc usage
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F29 | Accounts in the sidebar | `[data-mcc-sidebar]` | read the browser test; look at `mcc-panel.png` and `mcc-folded.png` | `✔ shows the accounts in the sidebar and in the panel`; five accounts with their percents (`84%!` marked) under the places; folded, one line with the highest | no | plugins/mcc/test/panel.test.ts, plugins/mcc/sidebar.tsx |
+| F30 | The panel | a session's **+** → Claude usage | look at `mcc-panel.png` | bars, percents and the time left for each account, ► at `work`, the API key's spend, `mcc login old`, Claude Code's state, and the device's load | no | plugins/mcc/pane.tsx, plugins/mcc/table.tsx |
+| F31 | Details | `[data-mcc-details]` | look at `mcc-details.png` | when each was last used, its login's end, its numbers' age and the reset times | no | plugins/mcc/table.tsx |
+| F32 | A live lookup only when asked | `[data-mcc-refresh]` | read the tests | the test of F29 (`97%!!` after the press), and `✔ asks mcc once for pages asking together, and looks accounts up only when told to` | no | plugins/mcc/mcc.ts |
+| F33 | The owner's alone | someone else signed in | read the test | `✔ answers the owner, and nobody else` | no | plugins/mcc/server.ts |
+| F34 | Without mcc | mcc not installed | read the test | `✔ leaves the sidebar as it is without mcc` | no | plugins/mcc/sidebar.tsx |
+| F35 | On a phone | 390 px wide | look at `mcc-phone.png` | the table inside the screen without its bars, nothing cut | no | plugins/mcc/usage.module.css |
+
 ## Adding a plugin
 
 Give it a section of its own with the next free IDs, each row graded by a test under its `test/` folder, and by a

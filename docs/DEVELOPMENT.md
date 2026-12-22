@@ -18,7 +18,8 @@ One test file:
 node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test plugins/statusline/test/figures.test.ts
 ```
 
-The tests start a Pi of their own and stop it; they never touch the one you use.
+The tests start a Pi of their own and stop it; they never touch the one you use. A test that runs git clears git's
+variables first (`plugins/github/test/own-repositories.ts`): in a hook they name this repository.
 
 ## Try a change in your Pi
 

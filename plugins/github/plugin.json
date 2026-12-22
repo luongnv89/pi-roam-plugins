@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "montimage.github",
+	"version": "0.1.0",
+	"title": "GitHub",
+	"description": "The open pull requests and issues of a session's repository, from GitHub or GitLab, in a side view: resolve and review them with a new session, merge and close them."
+}
