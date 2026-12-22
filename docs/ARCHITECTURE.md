@@ -36,3 +36,12 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 - **On the page** (`settings.tsx`, `invite.tsx`): the button, the link, and two ways in kept apart: an invite to one session
   (watching by default, one person, one day) and a one-time sign-in for the owner's own device.
 - **In tests** Tailscale is a stand-in and sshd one of the test's own; no real tailnet or server is touched.
+
+## Themes
+
+- **The themes** (`palettes.ts`): 21 colours each. `css.ts` sets them on Pi Roam's colour tokens; nothing else is restyled.
+- **What is kept** (`preference.ts`): per person, a dark theme, a light theme and the themes they made.
+- **On the page** (`painter.tsx`): one stylesheet of its own follows the preference, and a theme being edited is drawn over
+  it. `remembered.ts` draws the last one before the page's first paint, from a copy in the browser.
+- **Picking**: the settings' section (`gallery.tsx`, `editor.tsx`) and the command menu (`command.tsx`). Picking a theme of
+  the other mode also sets Pi's own Theme preference.

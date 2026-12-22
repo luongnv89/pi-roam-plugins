@@ -9,6 +9,7 @@ Plugins for [Pi Roam](https://pi.dev). For extensions of the Pi terminal agent, 
 | --- | --- |
 | [Statusline](plugins/statusline/README.md) | CPU, memory, context zone and response speed in the row under the message box |
 | [Own server](plugins/own-server/README.md) | Let others join your Pi without Radius: one button shares it in your Tailscale network, or an SSH tunnel through a server of yours |
+| [Themes](plugins/themes/README.md) | Colour themes (opencode, Aura, Omarchy, Synthwave '84, Zed, Neon Green), and your own made from any of them |
 
 ## Installation
 
