@@ -9,7 +9,8 @@ export type Ran = { readonly code: number; readonly stdout: string; readonly std
 /** Runs `program`; a program that can't run answers code -1, why in `stderr`. */
 export type Run = (program: "git" | "gh" | "glab", args: readonly string[], context: Context) => Promise<Ran>;
 
-const TIMEOUT_MS = 60_000;
+/** In seconds, as `exec` takes it. Nothing else ends a merge or a close: no page's leaving stops them. */
+const TIMEOUT_S = 60;
 /** Fifty pull requests with their descriptions and checks are a few megabytes. */
 const OUTPUT_MAX = 32 * 1024 * 1024;
 
@@ -24,14 +25,15 @@ const ENV: Record<string, string> = {
 /** Where Homebrew and hand installs put programs: a Pi started from the Dock has a short `PATH`. */
 const ELSEWHERE = ["/opt/homebrew/bin", "/usr/local/bin"];
 
-export function runIn(env: Pick<ExecutionEnv, "exec">, cwd: string): Run {
+/** Programs run in `cwd`, each stopped after `timeout` seconds. */
+export function runIn(env: Pick<ExecutionEnv, "exec">, cwd: string, timeout = TIMEOUT_S): Run {
 	const once = async (argv: readonly string[], context: Context): Promise<Ran | "missing"> => {
 		const out = { stdout: "", stderr: "" };
 		const result = await env.exec(
 			argv,
 			{
 				cwd,
-				timeout: TIMEOUT_MS,
+				timeout,
 				env: ENV,
 				onOutput: (text, _context, { stream }) => {
 					if (out[stream].length < OUTPUT_MAX) out[stream] += text;
