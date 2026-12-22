@@ -9,6 +9,7 @@ Set up as [CONTRIBUTING.md](../CONTRIBUTING.md) says.
 | `npm run format` | format and fix every file |
 | `npm run check` | types, lint and Pi Roam's plugin rules |
 | `npm test` | the tests that need no browser |
+| `npm run test:page` | the page tests alone (`*.test.tsx`), which `npm test` runs too |
 | `npm run test:browser` | every test, on your Chrome or Chromium (`CHROMIUM_BIN` picks another) |
 
 One test file:
@@ -28,7 +29,7 @@ load the new code by themselves.
 
 - A plugin's page under Plugins shows what failed to load and the errors its pages hit.
 - A browser test that times out names the wait it stopped in and saves a screenshot (`PI_ROAM_SHOTS` says where).
-- Pictures of the statusline tests: `SHOTS=/some/folder npm run test:browser`.
+- Pictures of the browser tests: `SHOTS=/some/folder npm run test:browser`.
 
 ## Checks
 

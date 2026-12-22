@@ -23,3 +23,16 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 - **On the page**: `line.tsx` is a part of the message box's footer. `line.module.css` places it between the model picker
   and Pi Roam's own figures, or on a line of its own where there is little room.
 - **The setting**: `preference.ts`, declared by the server and drawn by the page.
+
+## Own server
+
+- **This device** (`device.ts`): while on, keeps an https address of the owner's tailnet forwarding to the Pi
+  (`tailscale.ts` runs `tailscale serve`, never Funnel), lets Pi's HTTP server answer that host name, and keeps a Mac on
+  its charger awake (`awake.ts`). The link is shown once it was seen to reach this very Pi (`reach.ts`, `probe.ts`).
+- **A server elsewhere** (`store.ts`): the same over an SSH reverse tunnel (`tunnel.ts`), held by a small shell so ssh
+  never outlives the Pi. Both name one public address for the Pi, where its invite links open.
+- **Who may** (`server.ts`): Admins see it, only an owner changes it, agents get nothing: it opens the Pi to others with
+  the owner's own Tailscale and SSH keys.
+- **On the page** (`settings.tsx`, `invite.tsx`): the button, the link, and two ways in kept apart: an invite to one session
+  (watching by default, one person, one day) and a one-time sign-in for the owner's own device.
+- **In tests** Tailscale is a stand-in and sshd one of the test's own; no real tailnet or server is touched.

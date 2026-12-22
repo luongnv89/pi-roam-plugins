@@ -6,7 +6,9 @@
 		"pi-roam",
 		"pi",
 		"plugins",
-		"statusline"
+		"statusline",
+		"tailscale",
+		"self-hosted"
 	],
 	"type": "module",
 	"engines": {
@@ -27,9 +29,10 @@
 	"scripts": {
 		"format": "biome check --write .",
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
-		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/*.test.ts\"",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"plugins/*/test/*.test.ts\" && npm run test:page",
 		"typecheck": "tsc -p .",
-		"test:browser": "bash scripts/test-browser.sh"
+		"test:browser": "bash scripts/test-browser.sh",
+		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"plugins/*/test/*.test.tsx\""
 	},
 	"private": true,
 	"license": "MIT",
@@ -43,6 +46,7 @@
 		]
 	},
 	"exports": {
-		"./statusline/contract": "./plugins/statusline/contract.ts"
+		"./statusline/contract": "./plugins/statusline/contract.ts",
+		"./own-server/contract": "./plugins/own-server/contract.ts"
 	}
 }

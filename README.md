@@ -8,6 +8,7 @@ Plugins for [Pi Roam](https://pi.dev). For extensions of the Pi terminal agent, 
 | Plugin | What it does |
 | --- | --- |
 | [Statusline](plugins/statusline/README.md) | CPU, memory, context zone and response speed in the row under the message box |
+| [Own server](plugins/own-server/README.md) | Let others join your Pi without Radius: one button shares it in your Tailscale network, or an SSH tunnel through a server of yours |
 
 ## Installation
 
@@ -22,6 +23,9 @@ under the message box of every session, and your settings → Preferences → St
 ```text
 CPU 42%  MEM 68%  😐 Dump  135 tps
 ```
+
+Own server shares nothing until you press **Make this machine a server** in Global → Own server; from there you invite people
+or add your own devices.
 
 ## Develop
 
