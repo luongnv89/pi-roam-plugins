@@ -27,8 +27,9 @@ cpu 36% · mem 78% · disk 95% · net ● · io ●
   3 spare       8%  2h42   83%! 13h52
 ```
 
-- Each account has its 5-hour percent and the time until that limit starts over, then the same for the week. `!` marks
-  80% or more, `!!` 95% or more. Devin's first limit is a daily one, marked `1d`; an API key has its spend instead.
+- Each account has its 5-hour percent and the time until that limit starts over, then the same for the week: days in
+  magenta, hours in blue, minutes in orange. `!` marks 80% or more, `!!` 95% or more. Devin's first limit is a daily
+  one, marked `1d`; an API key has its spend instead.
 - **►** is the account `mcc run` would start in the session's folder, when a project default is set there or above. mcc's
   default account has its name in blue. **⚠** marks an account that needs a look.
 - **●** after the title is Claude Code's own state, from [status.claude.com](https://status.claude.com). `net` and `io`

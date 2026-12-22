@@ -126,7 +126,15 @@ export function DetailsTable({ accounts, here, now }: TableProps) {
 							))}
 							<td>{ago(account.lastActivity)}</td>
 							<td data-level={account.loginWarning ? "warning" : undefined}>
-								{left === "now" ? t("ended") : left || "–"}
+								{left === "now" ? (
+									t("ended")
+								) : left === "" ? (
+									"–"
+								) : account.loginWarning ? (
+									left
+								) : (
+									<Units time={left} />
+								)}
 							</td>
 							<td data-level={isOld(account.updatedAt, now) ? "warning" : undefined}>
 								{ago(account.updatedAt)}
@@ -225,20 +233,24 @@ function Percent({ percent }: { readonly percent: number }) {
 	return <span data-level={levelOf(Math.round(percent))}>{percentText(percent)}</span>;
 }
 
-/** `3d17h`, its days, hours and minutes apart by color, so that `5d16h` and `16h05` don't look alike. */
 function Left({ iso, now }: { readonly iso: string; readonly now: number }) {
 	const { t } = useMessages(messages);
 	const left = until(iso, now);
 	if (left === "") return null;
 	return (
 		<span title={t("resetsIn", left)}>
-			{(left.match(/\d+[dhm]?/g) ?? [left]).map((part) => (
-				<span data-unit={part.endsWith("d") ? "days" : part.endsWith("h") ? "hours" : "minutes"} key={part}>
-					{part}
-				</span>
-			))}
+			<Units time={left} />
 		</span>
 	);
+}
+
+/** `3d17h`, its days, hours and minutes each in a color of its own, so that `5d16h` and `16h05` don't look alike. */
+function Units({ time }: { readonly time: string }) {
+	return (time.match(/\d+[dhm]?/g) ?? [time]).map((part) => (
+		<span data-unit={part.endsWith("d") ? "days" : part.endsWith("h") ? "hours" : "minutes"} key={part}>
+			{part}
+		</span>
+	));
 }
 
 /** A model's own weekly limit. It starts over with the week. */

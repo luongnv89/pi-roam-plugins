@@ -204,6 +204,16 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.wait(
 		`/^cpu .+mem .+disk .+net .+io ●$/.test(document.querySelector("[data-mcc-sidebar] [data-mcc-load]")?.textContent)`,
 	);
+	// Days, hours and minutes each in a color of its own, on a dark page too.
+	for (const scheme of ["light", "dark"]) {
+		await browser.evaluate(`document.documentElement.dataset.colorScheme = "${scheme}"`);
+		const colors = await browser.evaluate<string[]>(
+			`["days", "hours", "minutes"].map((unit) => getComputedStyle(document.querySelector('[data-mcc-sidebar] [data-unit="' + unit + '"]')).color)`,
+		);
+		assert.equal(new Set(colors).size, 3, `${scheme}: ${colors.join(", ")}`);
+		if (scheme === "dark") await picture("dark");
+	}
+	await browser.evaluate(`delete document.documentElement.dataset.colorScheme`);
 	// What the default account's color says, in words.
 	await browser.wait(says(`${side("default")} [data-mcc-default]`, "mcc's default account"));
 	const fits = (selector: string) =>

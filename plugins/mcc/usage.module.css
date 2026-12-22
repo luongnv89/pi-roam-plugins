@@ -242,17 +242,21 @@
 	color: var(--semantic-color-text-negative);
 }
 
-:is(.pane, .section) [data-level="quiet"],
-[data-unit="minutes"] {
+:is(.pane, .section) [data-level="quiet"] {
 	color: var(--semantic-color-text-secondary);
 }
 
+/* Not a theme's colors: one may draw two of them alike, or like a warning. */
 [data-unit="days"] {
-	color: var(--semantic-color-text-code-type);
+	color: light-dark(oklch(48% 0.19 330), oklch(78% 0.15 330));
 }
 
 [data-unit="hours"] {
-	color: var(--semantic-color-text-information);
+	color: light-dark(oklch(48% 0.13 245), oklch(78% 0.11 245));
+}
+
+[data-unit="minutes"] {
+	color: light-dark(oklch(48% 0.12 50), oklch(78% 0.12 50));
 }
 
 /* On a phone the view reaches the screen's edges. */
