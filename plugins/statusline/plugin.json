@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "montimage.statusline",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Statusline",
-	"description": "Figures in the row under the message box: CPU and memory, the context zone and the response speed."
+	"description": "Under the message box: CPU and memory, the context zone, the response speed, and the machine, project and folder."
 }
