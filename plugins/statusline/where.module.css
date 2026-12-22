@@ -1,0 +1,52 @@
+/* The line under the composer's frame saying where the session works, looking as the figures above it (line.module.css). */
+.where {
+	display: flex;
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-inline-size: 0;
+	padding-inline: var(--semantic-dimension-space-control-padding-inline-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	letter-spacing: var(--semantic-typography-ui-tertiary-letter-spacing);
+	white-space: nowrap;
+}
+
+/* The slot's room is a start screen's chips'; this is one more line of the composer. */
+[data-composer-below]:has(> * > .where) {
+	margin-block-start: 0;
+}
+
+/* While a phone's keyboard is up the composer's own footer hides, this with it. */
+[data-composer-below]:has(> * > .where):is([data-keyboard-up]:has([data-composer-field]:focus-within) ~ *) {
+	display: none;
+}
+
+/* Names stay whole unless very long: the folder is what gives way. */
+.part {
+	display: flex;
+	flex: none;
+	min-inline-size: 0;
+	max-inline-size: 35%;
+}
+
+.part + .part::before {
+	flex: none;
+	margin-inline: 0.5em;
+	content: "·";
+}
+
+.part[data-statusline-where-part="folder"] {
+	flex: 0 1 auto;
+	max-inline-size: none;
+}
+
+.text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* A path too long loses its start: its end says where. */
+.part[data-statusline-where-part="folder"] .text {
+	direction: rtl;
+}
