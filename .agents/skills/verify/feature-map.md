@@ -18,6 +18,7 @@ A skipped test makes its rows UNVERIFIED.
 | F6 | A line of its own on a phone | 390 px wide | read the test and look at `phone.png` | `✔ draws the line in a session`; the figures stand on a line below the model's name, inside the screen | no | plugins/statusline/test/line.test.ts:151-156, plugins/statusline/README.md:15 |
 | F7 | A stranger gets nothing | someone without a role in the session | read the test | `✔ answers the load to who may use the machine, nothing to a stranger` | no | plugins/statusline/test/line.test.ts:107-113 |
 | F8 | The setting turns the figures off | Your settings → Preferences → Statusline | read the test | `✔ shows the speed after an answer, and nothing once turned off` (the figures go and come back without a reload; Pi Roam's own stay) | no | plugins/statusline/test/line.test.ts:159, plugins/statusline/line.tsx:32 |
+| F18 | Where the session works | `[data-statusline-where]` | read the tests; look at `where-wide.png` and `where-phone.png` | `✔ says the machine, project and folder a session works in`; a line under the figures shows the host name, `Work` and a path ending in `my-project`, on the phone with the path's start cut and nothing outside the screen; it goes with the setting of F8 | no | plugins/statusline/where.tsx, plugins/statusline/test/line.test.ts |
 
 ## Own server
 
