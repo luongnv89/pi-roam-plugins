@@ -429,7 +429,7 @@ it(
 			writeFileSync(join(bin, "hold-gh"), "");
 			rmSync(join(bin, "hold-act"));
 			await browser.wait(`!(${there(row)})`);
-			assert.equal(await browser.evaluate(there('[data-github-refresh][aria-disabled="true"]')), true);
+			await browser.wait(there('[data-github-refresh][aria-disabled="true"]'));
 		};
 		await actDuringRead("merge", 34, "pr merge");
 		await browser.wait(says("Merged #34"));
