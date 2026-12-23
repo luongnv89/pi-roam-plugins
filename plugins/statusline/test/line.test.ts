@@ -206,6 +206,7 @@ it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
  * the line without one). With `localStorage.asks` the page's calls about a machine (its host name, its load) don't go
  * out: "held" until `releaseAsks()`, the line's own wait never ending meanwhile, however slow the test's machine; "lost"
  * for good. They are told by the link's frames: a call's first byte, its kind, is 3, and the machine is in its arguments.
+ * "listed" holds the page's hold of the machines (kind 1) instead; "hidden" holds nothing, in a page that isn't shown.
  */
 const WATCH = `(() => {
 	const names = (window.machineNames = []);
@@ -217,11 +218,13 @@ const WATCH = `(() => {
 	}).observe(document, { subtree: true, childList: true, characterData: true });
 	const asks = localStorage.getItem("asks");
 	if (asks === null) return;
+	if (asks === "hidden") return void Object.defineProperty(document, "hidden", { get: () => true });
+	const [kind, about] = asks === "listed" ? [1, "pi.environments.machines"] : [3, '"machine"'];
 	let held = [];
 	const send = WebSocket.prototype.send;
 	WebSocket.prototype.send = function (data) {
 		const bytes = ArrayBuffer.isView(data) ? data : new Uint8Array(data);
-		const ask = (bytes[0] & 31) === 3 && new TextDecoder().decode(bytes).includes('"machine"');
+		const ask = (bytes[0] & 31) === kind && new TextDecoder().decode(bytes).includes(about);
 		if (ask && held !== undefined) held.push(() => send.call(this, data));
 		else send.call(this, data);
 	};
@@ -271,6 +274,20 @@ it("shows the host name first, the device's own name only without one", { skip: 
 	await browser.evaluate("window.releaseAsks()");
 	await machineNamed("This device");
 	assert.ok(failing.mock.callCount() > 0);
+	failing.mock.restore();
+	// Machines that load only after the line stopped waiting for them: their name still comes first.
+	await browser.evaluate(`localStorage.setItem("asks", "listed")`);
+	await page.open(path);
+	await browser.wait(`document.querySelector('[data-statusline-where-part="project"]')`);
+	assert.deepEqual(await machineNames(), [""]);
+	await browser.evaluate("window.releaseAsks()");
+	await machineNamed(HOSTNAME);
+	assert.deepEqual(await machineNames(), ["", HOSTNAME]);
+	// A page opened in the background asks too, so the name is there once it is shown.
+	await browser.evaluate(`localStorage.setItem("asks", "hidden")`);
+	await page.open(path);
+	await machineNamed(HOSTNAME);
+	assert.deepEqual(await machineNames(), [HOSTNAME]);
 });
 
 it("shows the whole path of a cut folder at a tap or a key", { skip: BROWSER_SKIP }, async () => {

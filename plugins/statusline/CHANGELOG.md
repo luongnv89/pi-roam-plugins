@@ -7,7 +7,7 @@
 ### Fixed
 
 - The device Pi runs on no longer shows as "This device" for a moment before its host name: the line under the message box
-  waits for the name, 3 seconds at most, and then doesn't shift.
+  waits for the machine and then for its name, 3 seconds each at most, and then doesn't shift.
 
 ## [0.4.0]
 

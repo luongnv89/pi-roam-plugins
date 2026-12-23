@@ -19,7 +19,7 @@ import styles from "./where.module.css";
 
 const HOSTNAME_MS = 600_000;
 
-/** How long the line waits for the machine's name before it shows what it has. */
+/** How long the line waits for the machine, and then for its name, before it shows what it has. */
 const NAME_WAIT_MS = 3_000;
 
 /** The name Pi Roam gives the device it runs on: it says nothing to someone with several, or on their phone. */
@@ -120,26 +120,29 @@ function useMachineName(
 	const asked = status !== undefined && name === UNNAMED ? machine : undefined;
 	const hostname = usePolled(asked, HOSTNAME_MS, (ctx) => status!.hostname({ machine: machine! }, ctx), null);
 	const answering = hold.kind === "loading" || hold.kind === "ready";
+	// Two waits, each with the whole time: a machine slow to load must not use up its host name's.
 	const pending =
-		location.kind === "loading" ||
-		(machine !== undefined && machines.kind === "loading") ||
-		(name === UNNAMED && hostname === undefined && answering);
+		location.kind === "loading" || (machine !== undefined && machines.kind === "loading")
+			? "machine"
+			: name === UNNAMED && hostname === undefined && answering
+				? "name"
+				: undefined;
 	const late = useLasting(pending, NAME_WAIT_MS);
-	return pending && !late ? null : hostname || name;
+	return pending !== undefined && !late ? null : hostname || name;
 }
 
-/** Whether `on` has held for `ms` without a break. */
-function useLasting(on: boolean, ms: number): boolean {
-	const [lasting, setLasting] = useState(false);
+/** Whether `what`, if any, has been the same for `ms`. */
+function useLasting(what: string | undefined, ms: number): boolean {
+	const [lasting, setLasting] = useState<string>();
 	useEffect(() => {
-		if (!on) return;
-		const timer = setTimeout(() => setLasting(true), ms);
+		if (what === undefined) return;
+		const timer = setTimeout(() => setLasting(what), ms);
 		return () => {
 			clearTimeout(timer);
-			setLasting(false);
+			setLasting(undefined);
 		};
-	}, [on, ms]);
-	return lasting;
+	}, [what, ms]);
+	return what !== undefined && lasting === what;
 }
 
 /** The place the session is in: its project, or Global. */
