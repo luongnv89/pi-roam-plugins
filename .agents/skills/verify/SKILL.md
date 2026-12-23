@@ -22,7 +22,7 @@ when that file changes, update the command here.
 
 ## Prerequisites
 
-- Node 26.15.1 or newer (package.json:6), and `node_modules/` installed (README.md:18).
+- Node 26.15.1 or newer (`engines` in package.json), and `node_modules/` installed (Development in README.md).
 - Chrome or Chromium: scripts/test-browser.sh finds it, or set `CHROMIUM_BIN`. Without it, every row is UNVERIFIED.
 
 ## Steps
@@ -37,9 +37,9 @@ when that file changes, update the command here.
      SHOTS="$RUN_DIR" PI_ROAM_SHOTS="$RUN_DIR/"
    ```
 
-2. **Check.** `npm run check > "$RUN_DIR/check.log" 2>&1; echo "check=$?"` <!-- source: package.json:22 -->
+2. **Check.** `npm run check > "$RUN_DIR/check.log" 2>&1; echo "check=$?"` <!-- source: the check script in package.json -->
    Not 0: F1 is FAIL with the log's tail, every other row UNVERIFIED (check failed); go to Result.
-3. **Boot and drive.** `npm run test:browser > "$RUN_DIR/suite.log" 2>&1; echo "suite=$?"` <!-- source: package.json:25 -->
+3. **Boot and drive.** `npm run test:browser > "$RUN_DIR/suite.log" 2>&1; echo "suite=$?"` <!-- source: the test:browser script in package.json -->
    It boots Pi, waits for it, drives the plugins and stops everything, also after a failure.
 4. **Grade.** For each row of `feature-map.md`, in ID order: read the test line it names in `suite.log`, open the
    picture it names in `$RUN_DIR`, and compare with the expected result. Record `ID, status, observation` in

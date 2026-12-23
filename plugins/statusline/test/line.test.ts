@@ -368,6 +368,18 @@ it("says the machine, project and folder a session works in", { skip: BROWSER_SK
 	await browser.wait(`${part("machine")}?.textContent === "Desk"`);
 });
 
+it("shows a folder below the home as ~/…, its whole path in the tooltip", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	folder = ids.folder(join(server.home, "code", "my-project"));
+	mkdirSync(folder, { recursive: true });
+	const { path } = await startSession(server, page.as);
+	await page.open(path);
+	const part = `document.querySelector('[data-statusline-where-part="folder"]')`;
+	await browser.wait(`${part}?.textContent === ${JSON.stringify(join("~", "code", "my-project"))}`);
+	assert.equal(await browser.evaluate(`${part}.querySelector("button").title`), `Folder: ${folder}`);
+});
+
 it("shows the speed after an answer, and nothing once turned off", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
 	const { browser, server } = page;
