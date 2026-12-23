@@ -1,5 +1,9 @@
 ## [0.2.1]
 
+### Changed
+
+- On a phone the panel's buttons are at least 44 pixels high, as high as a finger needs.
+
 ### Fixed
 
 - The focus rings of the panel's Refresh and Details are no longer cut at the top and right.

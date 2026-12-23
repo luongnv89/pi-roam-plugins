@@ -469,6 +469,14 @@ const cutRings = (selector: string) =>
 		}
 		return cut;
 	})()`;
+/** What `selector` finds that is lower than a finger needs, 44 pixels: its name and height. None found is an error. */
+const lowButtons = (selector: string) =>
+	`(() => {
+		const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+		if (all.length === 0) throw new Error("no buttons");
+		return all.map((it) => [it.getAttribute("aria-label") ?? it.textContent, it.getBoundingClientRect().height])
+			.filter(([, height]) => height < 44);
+	})()`;
 const says = (text: string) => `document.querySelector("[data-github]")?.textContent.includes(${JSON.stringify(text)})`;
 
 /** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
@@ -576,6 +584,7 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.wait(there('[data-github-item="12"]'));
 	assert.deepEqual(await browser.evaluate(cutRings("[data-github] button")), []);
+	assert.deepEqual(await browser.evaluate(lowButtons("[data-github] button")), []);
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });
@@ -760,6 +769,8 @@ it(
 		await browser.wait(there("[data-github-started]"));
 		assert.equal(await browser.evaluate(inView("[data-github-started]")), true);
 		assert.deepEqual(await browser.evaluate(cutRings("[data-github-dismiss]")), []);
+		assert.deepEqual(await browser.evaluate(lowButtons("[data-github-dismiss]")), []);
+		await picture("started-phone");
 
 		// A closed row hands the focus to the one beside it, and the outcome is read out. The read it cuts short is no error.
 		const close = async (number: number) => {
@@ -789,6 +800,8 @@ it(
 		// A read that fails says so over the list it had, and the checked issues stay checked.
 		await browser.click("[data-github-autopilot]");
 		await browser.click('[data-github-check="101"]');
+		assert.deepEqual(await browser.evaluate(lowButtons('[data-github] button:not([role="checkbox"])')), []);
+		await picture("picking-phone");
 		hold("offline");
 		await refresh();
 		await browser.wait(says("Can't read the repository. error connecting to api.github.com"));
@@ -1036,6 +1049,7 @@ it("says how each pull request stands, and asks only for what is ready", { skip:
 	await fits(768);
 	await picture("states-narrow");
 	await fits(375);
+	assert.deepEqual(await browser.evaluate(lowButtons("[data-github] button")), []);
 	assert.deepEqual(await browser.evaluate(typeOf("[data-github]")), tab);
 	await picture("states-phone");
 	await browser.colorScheme("dark");

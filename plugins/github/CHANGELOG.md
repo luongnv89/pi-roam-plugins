@@ -5,6 +5,10 @@
 - When more than 50 are open, the tab says `50+` instead of 50, and a link under the last row opens the whole list on the
   site.
 
+### Changed
+
+- On a phone every button is at least 44 pixels high, as high as a finger needs.
+
 ### Fixed
 
 - The focus ring of the buttons beside the repository's name is no longer cut at its top.

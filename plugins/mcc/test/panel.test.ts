@@ -200,6 +200,14 @@ const cutRings = (selector: string) =>
 		}
 		return cut;
 	})()`;
+/** What `selector` finds that is lower than a finger needs, 44 pixels: its name and height. None found is an error. */
+const lowButtons = (selector: string) =>
+	`(() => {
+		const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+		if (all.length === 0) throw new Error("no buttons");
+		return all.map((it) => [it.getAttribute("aria-label") ?? it.textContent, it.getBoundingClientRect().height])
+			.filter(([, height]) => height < 44);
+	})()`;
 
 /** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
 const typeOf = (selector: string) =>
@@ -315,6 +323,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.wait(fits("[data-mcc]"));
 	assert.deepEqual(await browser.evaluate(cutRings("[data-mcc] button")), []);
+	assert.deepEqual(await browser.evaluate(lowButtons("[data-mcc] button")), []);
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });

@@ -475,4 +475,22 @@
 		padding: var(--semantic-dimension-space-padding-small) var(--github-bleed);
 		margin-inline: 0;
 	}
+
+	/* What a finger needs. An icon keeps its size in the middle. */
+	.button,
+	.choice,
+	.tools button,
+	.said button {
+		min-block-size: 44px;
+	}
+
+	.tools button,
+	.said button {
+		min-inline-size: 44px;
+	}
+
+	/* Into the line's own padding, so the line is no higher for it. */
+	.said button {
+		margin: calc(-1 * var(--semantic-dimension-space-padding-small));
+	}
 }

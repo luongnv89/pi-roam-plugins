@@ -272,4 +272,9 @@
 		padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
 		margin-inline: 0;
 	}
+
+	/* What a finger needs. */
+	.pane .button {
+		min-block-size: 44px;
+	}
 }
