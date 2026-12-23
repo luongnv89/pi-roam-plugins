@@ -25,17 +25,19 @@ export type RepoShown = {
 };
 
 type Answer = { readonly asked: number; readonly read: RepoRead; readonly problem?: string };
+/** The reads asked for so far, and what was taken out: up to the read `before`, an answer may still hold it. */
+type Asks = { readonly asked: number; readonly gone: readonly Gone[] };
 type Gone = { readonly list: List; readonly number: number; readonly before: number };
 
 /** The repository `place` (a machine and a folder) is in, as `load` reads it. */
 export function useRepo(place: string, load: (ctx: Context) => Promise<RepoRead>): RepoShown {
 	const action = useAction();
-	const [asked, setAsked] = useState(0);
+	// One state: a row is taken out as of the newest read, also one asked for while its merge or close was out.
+	const [{ asked, gone }, setAsks] = useState<Asks>({ asked: 0, gone: [] });
 	const [last, setLast] = usePageSlot(LastRead, place);
 	const [answer, setAnswer] = useState<Answer | undefined>(last === null ? undefined : { asked: -1, read: last });
 	// Its own, not the action's: a superseded read is aborted, and that is no failure to show.
 	const [error, setError] = useState<string>();
-	const [gone, setGone] = useState<readonly Gone[]>([]);
 	const ask = useEffectEvent((signal: AbortSignal) => action.overlap((ctx) => load(withAbortSignal(signal, ctx))));
 	useEffect(() => {
 		const superseded = new AbortController();
@@ -50,12 +52,13 @@ export function useRepo(place: string, load: (ctx: Context) => Promise<RepoRead>
 		});
 		return () => superseded.abort();
 	}, [asked]);
+	const refresh = useCallback(() => setAsks((now) => ({ ...now, asked: now.asked + 1 })), []);
 	useEffect(() => {
 		const timer = setInterval(() => {
-			if (!document.hidden) setAsked((count) => count + 1);
+			if (!document.hidden) refresh();
 		}, EVERY_MS);
 		return () => clearInterval(timer);
-	}, []);
+	}, [refresh]);
 	const read = useMemo((): RepoRead | undefined => {
 		if (answer?.read.kind !== "ready") return answer?.read;
 		const { repo } = answer.read;
@@ -69,13 +72,8 @@ export function useRepo(place: string, load: (ctx: Context) => Promise<RepoRead>
 	useEffect(() => {
 		if (read?.kind === "ready") setLast(read);
 	}, [read, setLast]);
-	const refresh = useCallback(() => setAsked((count) => count + 1), []);
-	const remove = useCallback(
-		(list: List, number: number) => {
-			setGone((now) => [...now, { list, number, before: asked }]);
-			refresh();
-		},
-		[asked, refresh],
-	);
+	const remove = useCallback((list: List, number: number) => {
+		setAsks((now) => ({ asked: now.asked + 1, gone: [...now.gone, { list, number, before: now.asked }] }));
+	}, []);
 	return { read, problem: answer?.problem, error, reading: action.pending, refresh, remove };
 }

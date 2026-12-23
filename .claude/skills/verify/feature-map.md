@@ -56,6 +56,7 @@ A skipped test makes its rows UNVERIFIED.
 | F47 | Check a whole row, or all | **Auto-pilot**, then a row, `[data-github-all]` | read the test; look at `github-picking-dark.png` | the test of F46; the picture shows `1 of 3 chosen`, the checked row tinted, checkboxes where the marks were | no | plugins/github/pane.tsx, plugins/github/pane.module.css |
 | F48 | Dismiss the outcome | `[data-github-dismiss]` | read the test; look at `github-outcome.png` | the test of F46 (the focus is on the lists' control after it); the picture shows `Started a session.`, its link and ✕ | no | plugins/github/pane.tsx |
 | F49 | Rows to come | the first read under way | read the test; look at `github-waiting.png` | the test of F46; the picture shows three grey placeholder rows | no | plugins/github/pane.tsx |
+| F50 | A merged or closed row goes at once | a merge or a close, the list read again meanwhile | read the test | `✔ takes a merged or closed row away at once, also after a refresh during the act` | no | plugins/github/use-repo.ts |
 
 ## mcc usage
 
