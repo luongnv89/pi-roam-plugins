@@ -1,4 +1,4 @@
-// The pane on a real server, in a real git repository, with a stand-in for gh on the PATH and for githubstatus.com:
+// The pane on a real server, in a real git repository, with stand-ins for gh and glab on the PATH and for githubstatus.com:
 // who is answered, a session started with its first message, and (when browser tests are asked for) the whole pane.
 import "./own-repositories.ts";
 import assert from "node:assert/strict";
@@ -48,7 +48,7 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { Panel } from "../contract.ts";
+import { LIST_MAX, Panel } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const plugins = [TEST_MODEL_PROVIDER, ROOT];
@@ -76,6 +76,13 @@ case "$1 $2" in
 esac
 `;
 
+/** Prints the file named after its command; an empty one for an empty list, for which glab prints nothing. */
+const GLAB = `#!/bin/sh
+here="$(dirname "$0")"
+echo "$PWD|glab $*" >> "$here/asked"
+cat "$here/glab-$1.json"
+`;
+
 const pull = {
 	number: 34,
 	title: "Keep the session when a tab closes",
@@ -89,7 +96,11 @@ const pull = {
 	reviewDecision: "APPROVED",
 	statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
 };
-const issue = (number: number, title: string) => ({
+const pullRequest = (number: number) => ({ ...pull, number, title: `Pull request ${number}` });
+/** Items 1 to `count`, the newest first, as the sites list them. */
+const upTo = <T>(count: number, item: (number: number) => T) =>
+	Array.from({ length: count }, (_, at) => item(count - at));
+const issue = (number: number, title = `Issue ${number}`) => ({
 	number,
 	title,
 	body: "Steps to see it: open two windows, then close the first.",
@@ -213,6 +224,39 @@ async function another(on: TestServer, owner: PagePerson, project?: WorkspaceId)
 	}, context);
 }
 
+/** Puts the repository on a GitLab, at `remote`, with what glab says of it: one merge request and one issue. */
+function onGitlab(remote: string, site: string): void {
+	execFileSync("git", ["remote", "set-url", "origin", remote], { cwd: folder, stdio: "pipe" });
+	writeFileSync(join(bin, "glab"), GLAB);
+	chmodSync(join(bin, "glab"), 0o755);
+	const url = `${site}/acme/app`;
+	say("glab-repo", { path_with_namespace: "acme/app", web_url: url, default_branch: "main" });
+	say("glab-mr", [mergeRequest(3, url)]);
+	say("glab-issue", [gitlabIssue(4, url)]);
+	say("glab-label", [{ name: "bug", color: "#d73a4a" }]);
+}
+const mergeRequest = (iid: number, url = "https://gitlab.com/acme/app") => ({
+	iid,
+	title: `Merge request ${iid}`,
+	description: "Why it is needed.",
+	author: { username: "ann" },
+	source_branch: `change-${iid}`,
+	sha: HEAD,
+	draft: false,
+	detailed_merge_status: "mergeable",
+	updated_at: "2026-12-20T10:00:00Z",
+	web_url: `${url}/-/merge_requests/${iid}`,
+});
+const gitlabIssue = (iid: number, url = "https://gitlab.com/acme/app") => ({
+	iid,
+	title: `Issue ${iid}`,
+	description: "",
+	author: { username: "bo" },
+	labels: ["bug"],
+	updated_at: "2026-12-21T10:00:00Z",
+	web_url: `${url}/-/issues/${iid}`,
+});
+
 /** `fn` with `who`'s panel of `session`. */
 async function withPanel<T>(
 	who: PagePerson,
@@ -297,14 +341,145 @@ it("starts a session beside this one, in the repository, with the prompt as the 
 	);
 });
 
+it("reads a repository on GitLab, also one with nothing open and one whose host names no site", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const read = async () => {
+			const answer = await panel.read({ at: { machine, folder } }, ctx);
+			assert.ok(answer.kind === "ready", JSON.stringify(answer));
+			return answer.repo;
+		};
+		onGitlab("git@gitlab.com:acme/app.git", "https://gitlab.com");
+		const { pulls, issues, ...repo } = await read();
+		assert.deepEqual(
+			[repo.forge, repo.name, repo.url, repo.method, repo.dotCom, repo.pullsError, repo.issuesError],
+			["gitlab", "acme/app", "https://gitlab.com/acme/app", "project", false, "", ""],
+		);
+		assert.deepEqual(
+			pulls.map(({ ref, branch, url }) => [ref, branch, url]),
+			[["!3", "change-3", "https://gitlab.com/acme/app/-/merge_requests/3"]],
+		);
+		assert.deepEqual(
+			issues.map(({ ref, labels }) => [ref, labels]),
+			[["#4", [{ name: "bug", color: "d73a4a" }]]],
+		);
+		assert.ok(
+			asked().every((line) => line.startsWith(`${folder}|glab `)),
+			"only glab is asked, in the repository's top folder",
+		);
+
+		for (const list of ["mr", "issue"]) writeFileSync(join(bin, `glab-${list}.json`), "");
+		const empty = await read();
+		assert.deepEqual([empty.pulls, empty.pullsError, empty.issues, empty.issuesError], [[], "", [], ""]);
+
+		// gh is asked first, and doesn't know the host.
+		onGitlab("ssh://git@code.acme.test:2222/acme/app.git", "https://code.acme.test");
+		writeFileSync(join(bin, "offline"), "");
+		const own = await read();
+		assert.deepEqual([own.forge, own.url, own.pulls.length], ["gitlab", "https://code.acme.test/acme/app", 1]);
+		assert.ok(asked().some((line) => line.startsWith(`${folder}|repo view`)));
+	});
+});
+
+it("says that a list was cut, on either site, and never of a whole one", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const read = async () => {
+			const answer = await panel.read({ at: { machine, folder } }, ctx);
+			assert.ok(answer.kind === "ready", JSON.stringify(answer));
+			const { pulls, pullsMore, issues, issuesMore } = answer.repo;
+			return [pulls.length, pullsMore, issues.length, issuesMore];
+		};
+		say("pulls", upTo(LIST_MAX + 1, pullRequest));
+		say("issues", upTo(LIST_MAX, issue));
+		assert.deepEqual(await read(), [LIST_MAX, true, LIST_MAX, false]);
+		onGitlab("https://gitlab.com/acme/app.git", "https://gitlab.com");
+		say("glab-mr", upTo(LIST_MAX, mergeRequest));
+		say("glab-issue", upTo(LIST_MAX + 1, gitlabIssue));
+		assert.deepEqual(await read(), [LIST_MAX, false, LIST_MAX, true]);
+	});
+	// Each site prints no more than it is asked for.
+	for (const list of [
+		"|pr list --limit",
+		"|issue list --limit",
+		"|glab mr list --per-page",
+		"|glab issue list --per-page",
+	])
+		assert.ok(
+			asked().some((line) => line.includes(`${list} ${LIST_MAX + 1} `)),
+			list,
+		);
+});
+
+it("starts no session for who may use the machine but not make one here, nor on GitLab", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine, model } = await startSession(t, owner);
+	const at = { machine, folder };
+	const ask = {
+		at,
+		model,
+		action: "resolve" as const,
+		numbers: [12],
+		label: "Fix",
+		template: "Fix issue #{number}.",
+	};
+	const refusal = (key: string) => ({ details: { message: { namespace: "luongnv89.github", key, params: [] } } });
+	// An Editor of the session alone: Use of its machine goes by the role there, making a session beside it by the project's.
+	const guest = await person(t, { name: "Bo", in: [session], role: "editor" }, context);
+	await withPanel(guest, session, async (panel, ctx) => {
+		assert.equal((await panel.read({ at }, ctx)).kind, "ready", "may use the machine");
+		await assert.rejects(panel.start(ask, ctx), refusal("mayNotStart"));
+	});
+	onGitlab("https://gitlab.com/acme/app.git", "https://gitlab.com");
+	await withPanel(owner, session, async (panel, ctx) => {
+		await assert.rejects(panel.start(ask, ctx), refusal("githubOnly"));
+	});
+});
+
+/** The page puts the focus in the message box once it is there, which closes a menu opened before. */
+const WRITING = `document.activeElement?.matches('[role="textbox"]')`;
 const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 const focused = (selector: string) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
 /** Puts `text` in place of all that a field holds, as if selected and typed over. */
 const retype = (selector: string, text: string) =>
 	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); it.focus(); it.select(); return document.execCommand("insertText", false, ${JSON.stringify(text)}); })()`;
-/** Whether nothing around what `selector` finds cuts off its focus ring, 3 pixels wide, at the sides. */
-const ringFits = (selector: string) =>
-	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { left, right } = it.getBoundingClientRect(); for (let around = it.parentElement; around !== null; around = around.parentElement) { if (getComputedStyle(around).overflowX === "visible") continue; const start = around.getBoundingClientRect().left + around.clientLeft; if (left - 3 < start || right + 3 > start + around.clientWidth) return false; } return true; })()`;
+/**
+ * What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found
+ * is an error.
+ */
+const cutRings = (selector: string) =>
+	`(() => {
+		const all = document.querySelectorAll(${JSON.stringify(selector)});
+		if (all.length === 0) throw new Error("no buttons");
+		const cut = [];
+		for (const it of all) {
+			const { left, right, top, bottom } = it.getBoundingClientRect();
+			const name = it.getAttribute("aria-label") ?? it.textContent;
+			for (let around = it.parentElement; around !== null; around = around.parentElement) {
+				const { overflowX, overflowY } = getComputedStyle(around);
+				const box = around.getBoundingClientRect();
+				const [x, y] = [box.left + around.clientLeft, box.top + around.clientTop];
+				if (overflowX !== "visible" && left - 3 < x) cut.push(name + " left");
+				if (overflowX !== "visible" && right + 3 > x + around.clientWidth) cut.push(name + " right");
+				if (overflowY !== "visible" && top - 3 < y) cut.push(name + " top");
+				if (overflowY !== "visible" && bottom + 3 > y + around.clientHeight) cut.push(name + " bottom");
+			}
+		}
+		return cut;
+	})()`;
+/** What `selector` finds that is lower than a finger needs, 44 pixels: its name and height. None found is an error. */
+const lowButtons = (selector: string) =>
+	`(() => {
+		const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+		if (all.length === 0) throw new Error("no buttons");
+		return all.map((it) => [it.getAttribute("aria-label") ?? it.textContent, it.getBoundingClientRect().height])
+			.filter(([, height]) => height < 44);
+	})()`;
 const says = (text: string) => `document.querySelector("[data-github]")?.textContent.includes(${JSON.stringify(text)})`;
 
 /** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
@@ -327,7 +502,7 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
 	const { path: at } = await startSession(server, page.as);
 	await page.open(`${at}?app=pi.coding.app`);
-	await browser.wait(there("[data-coding-add]"));
+	await browser.wait(WRITING);
 	await browser.click("[data-coding-add]");
 	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
 	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
@@ -373,8 +548,7 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.escape();
 	await browser.wait(`!(${there("[data-github-settings-sheet]")})`);
 
-	assert.equal(await browser.evaluate(ringFits('[data-github-resolve="12"]')), true);
-	assert.equal(await browser.evaluate(ringFits('[data-github-list="pulls"]')), true);
+	assert.deepEqual(await browser.evaluate(cutRings("[data-github] button")), []);
 	// The picking's bar goes with its Cancel, and with its Start: the focus is back on the button that opened it.
 	await browser.click("[data-github-autopilot]");
 	await browser.click("[data-github-cancel]");
@@ -412,6 +586,8 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.size({ width: 390, height: 844, phone: true });
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.wait(there('[data-github-item="12"]'));
+	assert.deepEqual(await browser.evaluate(cutRings("[data-github] button")), []);
+	assert.deepEqual(await browser.evaluate(lowButtons("[data-github] button")), []);
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });
@@ -427,7 +603,7 @@ it(
 		const { browser, server } = page;
 		const { path: at } = await startSession(server, page.as);
 		await page.open(`${at}?app=pi.coding.app`);
-		await browser.wait(there("[data-coding-add]"));
+		await browser.wait(WRITING);
 		await browser.click("[data-coding-add]");
 		await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
 		await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
@@ -501,7 +677,7 @@ it("is open or closed in all of a project's sessions at once", { skip: BROWSER_S
 	};
 	const close = () => browser.click('[data-pane-close="side:luongnv89.github.pane"]');
 	await page.open(`${first}?app=pi.coding.app`);
-	await browser.wait(there("[data-coding-add]"));
+	await browser.wait(WRITING);
 	assert.equal(await browser.evaluate(there(tab)), false, "nothing opens by itself");
 	await add();
 
@@ -578,7 +754,7 @@ it(
 		const inView = (selector: string) =>
 			`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { x, y, width, height } = it.getBoundingClientRect(); return height > 0 && it.contains(document.elementFromPoint(x + Math.min(width, 20) / 2, y + height / 2)); })()`;
 
-		assert.equal(await browser.evaluate(ringFits('[data-github-resolve="101"]')), true);
+		assert.deepEqual(await browser.evaluate(cutRings('[data-github-item="101"] button')), []);
 		// A session on its way: the pressed button keeps the focus and says so, the others wait, and the outcome is in view.
 		hold("hold-git");
 		await browser.click('[data-github-resolve="119"]');
@@ -595,6 +771,9 @@ it(
 		go("hold-git");
 		await browser.wait(there("[data-github-started]"));
 		assert.equal(await browser.evaluate(inView("[data-github-started]")), true);
+		assert.deepEqual(await browser.evaluate(cutRings("[data-github-dismiss]")), []);
+		assert.deepEqual(await browser.evaluate(lowButtons("[data-github-dismiss]")), []);
+		await picture("started-phone");
 
 		// A closed row hands the focus to the one beside it, and the outcome is read out. The read it cuts short is no error.
 		const close = async (number: number) => {
@@ -624,6 +803,8 @@ it(
 		// A read that fails says so over the list it had, and the checked issues stay checked.
 		await browser.click("[data-github-autopilot]");
 		await browser.click('[data-github-check="101"]');
+		assert.deepEqual(await browser.evaluate(lowButtons('[data-github] button:not([role="checkbox"])')), []);
+		await picture("picking-phone");
 		hold("offline");
 		await refresh();
 		await browser.wait(says("Can't read the repository. error connecting to api.github.com"));
@@ -636,6 +817,82 @@ it(
 		assert.deepEqual(browser.errors, []);
 	},
 );
+
+it("shows no total for a cut list, and links to the whole one", { skip: BROWSER_SKIP }, async () => {
+	say("pulls", upTo(LIST_MAX + 1, pullRequest));
+	say("issues", upTo(LIST_MAX + 1, issue));
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
+	const { path: at } = await startSession(server, page.as);
+	await page.open(`${at}?app=pi.coding.app`);
+	await browser.wait(WRITING);
+	await browser.click("[data-coding-add]");
+	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.wait(there("[data-github-item]"));
+
+	const counts = () =>
+		browser.evaluate<string[]>(
+			`[...document.querySelectorAll("[data-github-list]")].map((it) => it.textContent.replace(/\\s+/g, " "))`,
+		);
+	/** Under the last row: its words and where its link goes. */
+	const end = () =>
+		browser.evaluate<string[]>(
+			`(() => { const it = document.querySelector("[data-github-rows] > :last-child"); return [it.textContent, it.querySelector("a").getAttribute("href")]; })()`,
+		);
+	const more = "[data-github-more] a";
+	/** Once no read is out: the button waits while one is. */
+	const refresh = async () => {
+		await browser.wait(`!(${there('[data-github-refresh][aria-disabled="true"]')})`);
+		await browser.click("[data-github-refresh]");
+	};
+	assert.deepEqual(await counts(), [`Pull requests ${LIST_MAX}+`, `Issues ${LIST_MAX}+`]);
+	assert.deepEqual(await end(), ["More are open. See all on GitHub", "https://github.com/acme/app/pulls"]);
+	await browser.evaluate(`document.querySelector(${JSON.stringify(more)}).scrollIntoView()`);
+	await picture("cut");
+	await browser.click('[data-github-list="issues"]');
+	await browser.wait(there('[data-github-close="2"]'));
+	assert.deepEqual(await end(), ["More are open. See all on GitHub", "https://github.com/acme/app/issues"]);
+	// The last row closed, the focus goes to the one before it, past that line.
+	await browser.click('[data-github-close="2"]');
+	await browser.wait(there('[data-github-confirm="close"]'));
+	await browser.settled('[data-github-confirm="close"]');
+	await browser.click('[data-github-confirm="close"] button:last-of-type');
+	await browser.wait(focused('[data-github-close="3"]'));
+	await browser.click("[data-github-autopilot]");
+	await browser.click("[data-github-all]");
+	await browser.wait(says(`of ${LIST_MAX}+ chosen`));
+	await browser.click("[data-github-cancel]");
+
+	// A GitLab of one's own, whose address the link keeps.
+	const site = "https://code.acme.test";
+	onGitlab(`${site}/acme/app.git`, site);
+	say("glab-mr", upTo(LIST_MAX + 1, mergeRequest));
+	say("glab-issue", upTo(LIST_MAX, gitlabIssue));
+	writeFileSync(join(bin, "offline"), "");
+	await refresh();
+	await browser.wait(says("Merge requests"));
+	assert.deepEqual(await counts(), [`Merge requests ${LIST_MAX}+`, `Issues ${LIST_MAX}`]);
+	assert.equal(await browser.evaluate(there("[data-github-more]")), false, "fifty and no more are all of them");
+	await browser.click('[data-github-list="pulls"]');
+	await browser.wait(there(more));
+	assert.deepEqual(await end(), ["More are open. See all on GitLab", `${site}/acme/app/-/merge_requests`]);
+	say("glab-issue", upTo(LIST_MAX + 1, gitlabIssue));
+	await refresh();
+	await browser.wait(`document.querySelector('[data-github-list="issues"]').textContent.includes("${LIST_MAX}+")`);
+	await browser.click('[data-github-list="issues"]');
+	await browser.wait(there('[data-github-close="51"]'));
+	assert.deepEqual(await end(), ["More are open. See all on GitLab", `${site}/acme/app/-/issues`]);
+	await browser.size({ width: 390, height: 844, phone: true });
+	await browser.wait(there(more));
+	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+	await browser.evaluate(`document.querySelector(${JSON.stringify(more)}).scrollIntoView()`);
+	assert.deepEqual(await browser.evaluate(lowButtons(more)), []);
+	await picture("cut-phone");
+	assert.deepEqual(browser.errors, []);
+});
 
 it("says how each pull request stands, and asks only for what is ready", { skip: BROWSER_SKIP }, async () => {
 	const checks = (conclusion: string) => [
@@ -681,7 +938,7 @@ it("says how each pull request stands, and asks only for what is ready", { skip:
 	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
 	const { path: at } = await startSession(server, page.as);
 	await page.open(`${at}?app=pi.coding.app`);
-	await browser.wait(there("[data-coding-add]"));
+	await browser.wait(WRITING);
 	writeFileSync(join(bin, "hold-gh"), "");
 	await browser.click("[data-coding-add]");
 	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
@@ -801,6 +1058,7 @@ it("says how each pull request stands, and asks only for what is ready", { skip:
 	await fits(768);
 	await picture("states-narrow");
 	await fits(375);
+	assert.deepEqual(await browser.evaluate(lowButtons("[data-github] button")), []);
 	assert.deepEqual(await browser.evaluate(typeOf("[data-github]")), tab);
 	await picture("states-phone");
 	await browser.colorScheme("dark");

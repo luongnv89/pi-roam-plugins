@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "luongnv89.mcc",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"title": "mcc usage",
 	"description": "The 5-hour and weekly Claude Code usage of every mcc account, in the sidebar and in a side view with this device's load."
 }

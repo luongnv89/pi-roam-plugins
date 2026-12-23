@@ -40,6 +40,11 @@ const NOTHING = [] as const;
 const MODEL = ["model"] as const;
 const SETTINGS = "settings";
 const STATUS_MS = 60_000;
+/** Where each site lists all that is open, below a repository's own address. */
+const WHOLE_LIST = {
+	github: { pulls: "pulls", issues: "issues" },
+	gitlab: { pulls: "-/merge_requests", issues: "-/issues" },
+} as const;
 /** How long a row that goes takes to fade. */
 const LEAVE_MS = 120;
 
@@ -320,9 +325,10 @@ function Lists({
 			gone?.contains(activeElement) ||
 			activeElement.closest("[data-github-confirm]") !== null;
 		if (gone && goes) {
-			const beside = (gone.nextElementSibling ?? gone.previousElementSibling)?.querySelector<HTMLElement>(
-				"[data-github-merge], [data-github-close]",
-			);
+			// After the last row there may be a line that says there are more.
+			const beside = [gone.nextElementSibling, gone.previousElementSibling]
+				.map((row) => row?.querySelector<HTMLElement>("[data-github-merge], [data-github-close]"))
+				.find((button) => button != null);
 			(beside ?? listButton(from))?.focus();
 		}
 		// It fades out before it goes, unless the person wants no motion.
@@ -336,6 +342,9 @@ function Lists({
 	const isStarting = (number: number) => acting.pending && starting === number;
 	const items: readonly (Pull | Issue)[] = list === "pulls" ? repo.pulls : repo.issues;
 	const listError = list === "pulls" ? repo.pullsError : repo.issuesError;
+	const more = { pulls: repo.pullsMore, issues: repo.issuesMore };
+	/** How many are open: never a cut list's length as if it were all. */
+	const countOf = (of: List) => (more[of] ? t("atLeast", repo[of].length) : String(repo[of].length));
 	return (
 		<>
 			<div className={styles.bar} ref={bar}>
@@ -350,7 +359,7 @@ function Lists({
 					{LISTS.map((each) => (
 						<SegmentedControl.Item className={styles.choice} data-github-list={each} key={each} value={each}>
 							{t(each === "issues" ? "issues" : github ? "pulls" : "mergeRequests")}{" "}
-							<span className={styles.count}>{repo[each].length}</span>
+							<span className={styles.count}>{countOf(each)}</span>
 						</SegmentedControl.Item>
 					))}
 				</SegmentedControl.Root>
@@ -370,7 +379,7 @@ function Lists({
 			</div>
 			{picking ? (
 				<div className={`${styles.strip} ${styles.picking}`} ref={pickBar}>
-					<span>{picked.length === 0 ? t("autopilotPick") : t("picked", picked.length, repo.issues.length)}</span>
+					<span>{picked.length === 0 ? t("autopilotPick") : t("picked", picked.length, countOf("issues"))}</span>
 					<Button
 						className={styles.button}
 						data-github-all=""
@@ -406,7 +415,7 @@ function Lists({
 			<SaidLine onDismiss={dismiss} said={said} working={acting.pending} />
 			<ErrorLine text={acting.error ?? choosing.error} />
 			<ErrorLine text={listError === "" ? undefined : listError} />
-			{items.length === 0 && listError === "" ? (
+			{items.length === 0 && listError === "" && !more[list] ? (
 				<Text className={styles.note}>{t(list === "pulls" ? "noPulls" : "noIssues")}</Text>
 			) : null}
 			<ul className={styles.list} data-github-rows={list} ref={rows}>
@@ -446,6 +455,16 @@ function Lists({
 								starting={isStarting(issue.number)}
 							/>
 						))}
+				{more[list] ? (
+					<li className={styles.more} data-github-more="">
+						{t("more")}{" "}
+						{repo.url === "" ? null : (
+							<Link href={`${repo.url}/${WHOLE_LIST[repo.forge][list]}`} rel="noreferrer" target="_blank">
+								{t("seeAll", github ? "GitHub" : "GitLab")}
+							</Link>
+						)}
+					</li>
+				) : null}
 			</ul>
 		</>
 	);

@@ -173,9 +173,44 @@ it("answers the owner, and nobody else", async () => {
 	);
 });
 
+/** The page puts the focus in the message box once it is there, which closes a menu opened before. */
+const WRITING = `document.activeElement?.matches('[role="textbox"]')`;
 const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 const says = (selector: string, text: string) =>
 	`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`;
+
+/**
+ * What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found
+ * is an error.
+ */
+const cutRings = (selector: string) =>
+	`(() => {
+		const all = document.querySelectorAll(${JSON.stringify(selector)});
+		if (all.length === 0) throw new Error("no buttons");
+		const cut = [];
+		for (const it of all) {
+			const { left, right, top, bottom } = it.getBoundingClientRect();
+			const name = it.getAttribute("aria-label") ?? it.textContent;
+			for (let around = it.parentElement; around !== null; around = around.parentElement) {
+				const { overflowX, overflowY } = getComputedStyle(around);
+				const box = around.getBoundingClientRect();
+				const [x, y] = [box.left + around.clientLeft, box.top + around.clientTop];
+				if (overflowX !== "visible" && left - 3 < x) cut.push(name + " left");
+				if (overflowX !== "visible" && right + 3 > x + around.clientWidth) cut.push(name + " right");
+				if (overflowY !== "visible" && top - 3 < y) cut.push(name + " top");
+				if (overflowY !== "visible" && bottom + 3 > y + around.clientHeight) cut.push(name + " bottom");
+			}
+		}
+		return cut;
+	})()`;
+/** What `selector` finds that is lower than a finger needs, 44 pixels: its name and height. None found is an error. */
+const lowButtons = (selector: string) =>
+	`(() => {
+		const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+		if (all.length === 0) throw new Error("no buttons");
+		return all.map((it) => [it.getAttribute("aria-label") ?? it.textContent, it.getBoundingClientRect().height])
+			.filter(([, height]) => height < 44);
+	})()`;
 
 /** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
 const typeOf = (selector: string) =>
@@ -234,6 +269,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 		`(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector(${JSON.stringify(selector)}))`;
 	assert.equal(await browser.evaluate(fits("[data-mcc-sidebar]")), true);
 
+	await browser.wait(WRITING);
 	await browser.click("[data-coding-add]");
 	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
 	await browser.wait(there(entry));
@@ -253,6 +289,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	assert.equal(session.length, 1);
 	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc-sidebar]")), session);
 	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc], [data-pane-tab]")), session);
+	assert.deepEqual(await browser.evaluate(cutRings("[data-mcc] button, [data-mcc-sidebar] button")), []);
 	await picture("panel");
 
 	await browser.click("[data-mcc-details]");
@@ -288,6 +325,8 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.wait(there(pane("work")));
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.wait(fits("[data-mcc]"));
+	assert.deepEqual(await browser.evaluate(cutRings("[data-mcc] button")), []);
+	assert.deepEqual(await browser.evaluate(lowButtons("[data-mcc] button")), []);
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });
@@ -303,7 +342,7 @@ it("is open or closed in every session at once", { skip: BROWSER_SKIP }, async (
 	const { path: second } = await setUp(server, page.as);
 	const view = '[data-coding-view="side:luongnv89.mcc.pane"]';
 	await page.open(first);
-	await browser.wait(there("[data-composer-field]"));
+	await browser.wait(WRITING);
 	assert.equal(await browser.evaluate(there(view)), false, "nothing opens by itself");
 	await browser.click("[data-coding-add]");
 	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
@@ -334,6 +373,7 @@ it("leaves the sidebar as it is without mcc", { skip: BROWSER_SKIP }, async () =
 	const { browser, server } = page;
 	const { path } = await setUp(server, page.as);
 	await page.open(path);
+	await browser.wait(WRITING);
 	await browser.click("[data-coding-add]");
 	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
 	await browser.wait(there(entry));

@@ -1,7 +1,7 @@
 // The two sites, through their own command lines (GitHub's `gh`, GitLab's `glab`): what to ask, and their JSON turned
 // into the contract's shapes. No program runs here. Ported from rex-extensions' GitHub panel.
 
-import type { Issue, Pull, Repo } from "./contract.ts";
+import { type Issue, LIST_MAX, type Pull, type Repo } from "./contract.ts";
 
 export type ForgeId = Repo["forge"];
 
@@ -49,7 +49,8 @@ export type Forge = {
 	readonly closeArgs: (number: number) => readonly string[];
 };
 
-const LIMIT = "50";
+/** One more than is shown says that there are more. */
+const LIMIT = String(LIST_MAX + 1);
 
 const GITHUB: Forge = {
 	id: "github",

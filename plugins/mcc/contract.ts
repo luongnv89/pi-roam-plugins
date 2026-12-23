@@ -78,7 +78,10 @@ export const MccUsage = mccPlugin.remote("usage", {
 	hostAddress: () => Server(),
 	admission: obj({}),
 	methods: {
-		/** What mcc has now, without asking anyone (but machines of its own setup, over ssh). */
+		/**
+		 * What mcc has now of this device's accounts, asking nobody. mcc 0.12 and 0.13 also ask the other machines of its
+		 * setup, over ssh; newer ones only with `--remote`, which is never passed.
+		 */
 		read: method(obj({}), Usage),
 		/** Looks every account up live, with its own login. */
 		refresh: method(obj({}), Usage),

@@ -3,7 +3,7 @@
 
 import { bool, nul, union } from "@earendil-works/pi-roam/v1";
 import { plugin } from "@earendil-works/pi-roam/v1/web";
-import type { RepoRead } from "./contract.ts";
+import { Panel, type RepoRead } from "./contract.ts";
 
 const githubWeb = plugin("luongnv89.github");
 
@@ -15,5 +15,10 @@ export const ShownInProject = githubWeb.pageSlot<boolean | null>("shown-in-proje
 	stored: { version: 1, schema: union([bool(), nul()]) },
 });
 
-/** What was last read of a folder's repository, by machine and folder: shown at once in the project's next session. */
-export const LastRead = githubWeb.pageSlot<Extract<RepoRead, { kind: "ready" }> | null>("last-read", { initial: null });
+/**
+ * What was last read of a folder's repository, by machine and folder: shown at once in the project's next session. An
+ * open page keeps it through an update of the plugin, so each version of the answer has a slot of its own.
+ */
+export const LastRead = githubWeb.pageSlot<Extract<RepoRead, { kind: "ready" }> | null>(`last-read-${Panel.version}`, {
+	initial: null,
+});
