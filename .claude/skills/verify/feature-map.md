@@ -81,6 +81,12 @@ A skipped test makes its rows UNVERIFIED.
 | F42 | Switch from the command menu | Cmd+K → Color theme… | look at `themes-menu.png` | the test of F40; every theme listed, the one shown checked | no | plugins/themes/command.tsx |
 | F43 | Built-in themes are readable | none | read the test | `✔ keeps every built-in theme readable` | no | plugins/themes/test/themes.test.ts |
 
+## Across the plugins
+
+| ID | Feature | How to reach | Action | Expected result | Mutates | Source |
+|---|---|---|---|---|---|---|
+| F51 | One type of text | the statusline, the mcc sidebar and panel, the GitHub pane | read the tests; look at `wide.png`, `phone.png`, `mcc-panel.png`, `mcc-details.png`, `github-states.png` and `github-states-phone.png` | `✔ draws the line in a session`, `✔ shows the accounts in the sidebar and in the panel` and `✔ says how each pull request stands, and asks only for what is ready`; in each view every text has the size and font of Pi Roam's own beside it (the model's name, the sessions and tabs), only a command to type in the code font; nothing cut | no | plugins/statusline/line.module.css, plugins/mcc/usage.module.css, plugins/github/pane.module.css |
+
 ## Adding a plugin
 
 Give it a section of its own with the next free IDs, each row graded by a test under its `test/` folder, and by a

@@ -1,4 +1,4 @@
-/* The figures in the composer's footer row, looking as Pi Roam's own beside them (`plugins/transcript/figures.module.css`).
+/* The figures in the composer's footer row, in the type of the pickers beside them (`plugins/providers/model-picker.module.css`).
  * The footer slot comes first in the row; its last child is Pi Roam's figures. The order puts these between the pickers and
  * those, on one line: a long model name is cut before the row wraps. */
 .line {
@@ -9,13 +9,14 @@
 	order: 1;
 	margin-inline-start: auto;
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
-	letter-spacing: var(--semantic-typography-ui-tertiary-letter-spacing);
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
-[data-composer-footer]:has(> * > .line) {
+/* The attribute twice: Pi Roam's own wrapping, as specific as one, would win where its sheet loads later. */
+[data-composer-footer][data-composer-footer]:has(> * > .line) {
 	flex-wrap: nowrap;
 }
 
@@ -25,9 +26,18 @@
 	margin-inline-start: 0;
 }
 
+/* Pi Roam's figures in the pickers' type too, so the whole row reads alike, and as close together as it sets them where
+ * there is little room: the larger type would else cut the model's name. */
+[data-composer-footer]:has(> * > .line) [data-composer-figures] {
+	--figure-reach: calc(var(--semantic-dimension-space-gap-small) / 2);
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+	font-variant-numeric: tabular-nums;
+}
+
 /* Too narrow for one line (the nearest container, Elanor's composer, unnamed as a module renames names: a phone, a split pane): a line of their own below. */
-@container (inline-size < 44rem) {
-	[data-composer-footer]:has(> * > .line) {
+@container (inline-size < 48rem) {
+	[data-composer-footer][data-composer-footer]:has(> * > .line) {
 		flex-wrap: wrap;
 	}
 

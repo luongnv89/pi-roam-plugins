@@ -7,8 +7,8 @@
 	min-inline-size: 0;
 	padding-inline: var(--semantic-dimension-space-control-padding-inline-small);
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
-	letter-spacing: var(--semantic-typography-ui-tertiary-letter-spacing);
+	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
 	white-space: nowrap;
 }
 

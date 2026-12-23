@@ -1,3 +1,14 @@
+## [0.4.0]
+
+### Changed
+
+- One font size and weight for the whole row: this plugin's figures, and Pi Roam's own beside them, are as large as the
+  model's name, and so is the line under it.
+
+### Fixed
+
+- The row stays on one line on a desktop whichever stylesheet the browser loads last.
+
 ## [0.3.0]
 
 ### Changed

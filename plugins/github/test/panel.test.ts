@@ -304,6 +304,20 @@ const ringFits = (selector: string) =>
 	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { left, right } = it.getBoundingClientRect(); for (let around = it.parentElement; around !== null; around = around.parentElement) { if (getComputedStyle(around).overflowX === "visible") continue; const start = around.getBoundingClientRect().left + around.clientLeft; if (left - 3 < start || right + 3 > start + around.clientWidth) return false; } return true; })()`;
 const says = (text: string) => `document.querySelector("[data-github]")?.textContent.includes(${JSON.stringify(text)})`;
 
+/** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
+const typeOf = (selector: string) =>
+	`(() => {
+		const types = new Set();
+		for (const root of document.querySelectorAll(${JSON.stringify(selector)}))
+			for (const it of [root, ...root.querySelectorAll("*")]) {
+				const words = [...it.childNodes].some((node) => node.nodeType === 3 && node.data.trim() !== "");
+				if (!words || it.closest("code") || it.getBoundingClientRect().width < 2) continue;
+				const { fontSize, fontFamily } = getComputedStyle(it);
+				types.add([fontSize, fontFamily].join(" "));
+			}
+		return [...types];
+	})()`;
+
 it("shows the lists, merges, closes, starts sessions and keeps its settings", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
 	const { browser, server } = page;
@@ -721,6 +735,10 @@ it("says how each pull request stands, and asks only for what is ready", { skip:
 		assert.ok(ratio >= 4.5, `${where}: "${words}" has a contrast of ${ratio.toFixed(2)}`);
 		return ratio;
 	};
+	// All of it, a branch's name too, in the type of the tabs over the pane.
+	const tab = await browser.evaluate<string[]>(typeOf("[data-pane-tab]"));
+	assert.equal(tab.length, 1);
+	assert.deepEqual(await browser.evaluate(typeOf("[data-github]")), tab);
 	await readable("light");
 	await picture("states");
 	await browser.colorScheme("dark");
@@ -741,6 +759,7 @@ it("says how each pull request stands, and asks only for what is ready", { skip:
 	await browser.wait(there('[data-github-item="9"][data-picked]'));
 	await browser.wait(says("1 of 3 chosen"));
 	await readable("dark, picking");
+	assert.deepEqual(await browser.evaluate(typeOf("[data-github]")), tab);
 	await picture("picking-dark");
 	await browser.click("[data-github-all]");
 	await browser.wait(says("3 of 3 chosen"));
@@ -766,6 +785,7 @@ it("says how each pull request stands, and asks only for what is ready", { skip:
 	await fits(768);
 	await picture("states-narrow");
 	await fits(375);
+	assert.deepEqual(await browser.evaluate(typeOf("[data-github]")), tab);
 	await picture("states-phone");
 	await browser.colorScheme("dark");
 	await browser.wait(`getComputedStyle(document.documentElement).colorScheme === "dark"`);

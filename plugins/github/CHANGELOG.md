@@ -1,3 +1,10 @@
+## [0.3.0]
+
+### Changed
+
+- One font size for the whole pane, that of the tabs above it: weight and colour set a title apart. A branch's name is in
+  the same font as the rest of its line.
+
 ## [0.2.1]
 
 ### Fixed
