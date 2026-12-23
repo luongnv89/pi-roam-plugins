@@ -448,9 +448,27 @@ const focused = (selector: string) => `document.activeElement?.matches(${JSON.st
 /** Puts `text` in place of all that a field holds, as if selected and typed over. */
 const retype = (selector: string, text: string) =>
 	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); it.focus(); it.select(); return document.execCommand("insertText", false, ${JSON.stringify(text)}); })()`;
-/** Whether nothing around what `selector` finds cuts off its focus ring, 3 pixels wide, at the sides. */
-const ringFits = (selector: string) =>
-	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { left, right } = it.getBoundingClientRect(); for (let around = it.parentElement; around !== null; around = around.parentElement) { if (getComputedStyle(around).overflowX === "visible") continue; const start = around.getBoundingClientRect().left + around.clientLeft; if (left - 3 < start || right + 3 > start + around.clientWidth) return false; } return true; })()`;
+/** What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found is an error. */
+const cutRings = (selector: string) =>
+	`(() => {
+		const all = document.querySelectorAll(${JSON.stringify(selector)});
+		if (all.length === 0) throw new Error("no buttons");
+		const cut = [];
+		for (const it of all) {
+			const { left, right, top, bottom } = it.getBoundingClientRect();
+			const name = it.getAttribute("aria-label") ?? it.textContent;
+			for (let around = it.parentElement; around !== null; around = around.parentElement) {
+				const { overflowX, overflowY } = getComputedStyle(around);
+				const box = around.getBoundingClientRect();
+				const [x, y] = [box.left + around.clientLeft, box.top + around.clientTop];
+				if (overflowX !== "visible" && left - 3 < x) cut.push(name + " left");
+				if (overflowX !== "visible" && right + 3 > x + around.clientWidth) cut.push(name + " right");
+				if (overflowY !== "visible" && top - 3 < y) cut.push(name + " top");
+				if (overflowY !== "visible" && bottom + 3 > y + around.clientHeight) cut.push(name + " bottom");
+			}
+		}
+		return cut;
+	})()`;
 const says = (text: string) => `document.querySelector("[data-github]")?.textContent.includes(${JSON.stringify(text)})`;
 
 /** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
@@ -519,8 +537,7 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.escape();
 	await browser.wait(`!(${there("[data-github-settings-sheet]")})`);
 
-	assert.equal(await browser.evaluate(ringFits('[data-github-resolve="12"]')), true);
-	assert.equal(await browser.evaluate(ringFits('[data-github-list="pulls"]')), true);
+	assert.deepEqual(await browser.evaluate(cutRings("[data-github] button")), []);
 	// The picking's bar goes with its Cancel, and with its Start: the focus is back on the button that opened it.
 	await browser.click("[data-github-autopilot]");
 	await browser.click("[data-github-cancel]");
@@ -558,6 +575,7 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await browser.size({ width: 390, height: 844, phone: true });
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.wait(there('[data-github-item="12"]'));
+	assert.deepEqual(await browser.evaluate(cutRings("[data-github] button")), []);
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });
@@ -724,7 +742,7 @@ it(
 		const inView = (selector: string) =>
 			`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { x, y, width, height } = it.getBoundingClientRect(); return height > 0 && it.contains(document.elementFromPoint(x + Math.min(width, 20) / 2, y + height / 2)); })()`;
 
-		assert.equal(await browser.evaluate(ringFits('[data-github-resolve="101"]')), true);
+		assert.deepEqual(await browser.evaluate(cutRings('[data-github-item="101"] button')), []);
 		// A session on its way: the pressed button keeps the focus and says so, the others wait, and the outcome is in view.
 		hold("hold-git");
 		await browser.click('[data-github-resolve="119"]');
@@ -741,6 +759,7 @@ it(
 		go("hold-git");
 		await browser.wait(there("[data-github-started]"));
 		assert.equal(await browser.evaluate(inView("[data-github-started]")), true);
+		assert.deepEqual(await browser.evaluate(cutRings("[data-github-dismiss]")), []);
 
 		// A closed row hands the focus to the one beside it, and the outcome is read out. The read it cuts short is no error.
 		const close = async (number: number) => {

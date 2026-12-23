@@ -1,6 +1,7 @@
 /* The GitHub pane: a head, a bar of controls and what the last act did, and the list scrolling under them. Only where
  * the view is too short for that and a few rows does the whole scroll. A scroller cuts what reaches past its edge, so
- * the pane and the list each reach out at the sides: a row's fill goes past its words, and a focus ring isn't cut.
+ * the pane and the list each reach out at the sides: a row's fill goes past its words, and a focus ring isn't cut. Over
+ * the head's buttons the pane has a little room, for theirs.
  *
  * Blue is for what can be pressed; green, amber and red only say how something stands. */
 .pane {
@@ -12,6 +13,7 @@
 	min-block-size: 0;
 	min-inline-size: 0;
 	overflow-y: auto;
+	padding-block-start: var(--semantic-dimension-space-gap-x-small);
 	padding-inline: var(--github-bleed);
 	margin-inline: calc(-1 * var(--github-bleed));
 	container-type: inline-size;

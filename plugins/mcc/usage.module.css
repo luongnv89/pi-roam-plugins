@@ -1,5 +1,7 @@
-/* The usage panel and the sidebar's accounts, drawn alike. */
+/* The usage panel and the sidebar's accounts, drawn alike. The panel scrolls, and a scroller cuts what reaches past its
+ * edge: the room around it is for the head's focus rings. */
 .pane {
+	--mcc-ring-room: var(--semantic-dimension-space-gap-x-small);
 	display: flex;
 	flex: 1 1 0;
 	flex-direction: column;
@@ -7,6 +9,8 @@
 	min-block-size: 0;
 	min-inline-size: 0;
 	overflow: auto;
+	padding: var(--mcc-ring-room) var(--mcc-ring-room) 0;
+	margin-inline: calc(-1 * var(--mcc-ring-room));
 	container-type: inline-size;
 	font: var(--semantic-typography-ui-secondary);
 	font-variant-numeric: tabular-nums;
@@ -266,5 +270,6 @@
 @media (width < 48rem) {
 	.pane {
 		padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+		margin-inline: 0;
 	}
 }

@@ -179,6 +179,28 @@ const there = (selector: string) => `document.querySelector(${JSON.stringify(sel
 const says = (selector: string, text: string) =>
 	`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`;
 
+/** What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found is an error. */
+const cutRings = (selector: string) =>
+	`(() => {
+		const all = document.querySelectorAll(${JSON.stringify(selector)});
+		if (all.length === 0) throw new Error("no buttons");
+		const cut = [];
+		for (const it of all) {
+			const { left, right, top, bottom } = it.getBoundingClientRect();
+			const name = it.getAttribute("aria-label") ?? it.textContent;
+			for (let around = it.parentElement; around !== null; around = around.parentElement) {
+				const { overflowX, overflowY } = getComputedStyle(around);
+				const box = around.getBoundingClientRect();
+				const [x, y] = [box.left + around.clientLeft, box.top + around.clientTop];
+				if (overflowX !== "visible" && left - 3 < x) cut.push(name + " left");
+				if (overflowX !== "visible" && right + 3 > x + around.clientWidth) cut.push(name + " right");
+				if (overflowY !== "visible" && top - 3 < y) cut.push(name + " top");
+				if (overflowY !== "visible" && bottom + 3 > y + around.clientHeight) cut.push(name + " bottom");
+			}
+		}
+		return cut;
+	})()`;
+
 /** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
 const typeOf = (selector: string) =>
 	`(() => {
@@ -256,6 +278,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	assert.equal(session.length, 1);
 	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc-sidebar]")), session);
 	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc], [data-pane-tab]")), session);
+	assert.deepEqual(await browser.evaluate(cutRings("[data-mcc] button, [data-mcc-sidebar] button")), []);
 	await picture("panel");
 
 	await browser.click("[data-mcc-details]");
@@ -291,6 +314,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.wait(there(pane("work")));
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.wait(fits("[data-mcc]"));
+	assert.deepEqual(await browser.evaluate(cutRings("[data-mcc] button")), []);
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });

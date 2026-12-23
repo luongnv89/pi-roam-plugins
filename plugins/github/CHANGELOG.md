@@ -5,6 +5,10 @@
 - When more than 50 are open, the tab says `50+` instead of 50, and a link under the last row opens the whole list on the
   site.
 
+### Fixed
+
+- The focus ring of the buttons beside the repository's name is no longer cut at its top.
+
 ## [0.3.1]
 
 ### Fixed

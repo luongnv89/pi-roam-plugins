@@ -92,6 +92,7 @@ A skipped test makes its rows UNVERIFIED.
 | ID | Feature | How to reach | Action | Expected result | Mutates | Source |
 |---|---|---|---|---|---|---|
 | F51 | One type of text | the statusline, the mcc sidebar and panel, the GitHub pane | read the tests; look at `wide.png`, `phone.png`, `mcc-panel.png`, `mcc-details.png`, `github-states.png` and `github-states-phone.png` | `✔ draws the line in a session`, `✔ shows the accounts in the sidebar and in the panel` and `✔ says how each pull request stands, and asks only for what is ready`; in each view every text has the size and font of Pi Roam's own beside it (the model's name, the sessions and tabs), only a command to type in the code font; nothing cut | no | plugins/statusline/line.module.css, plugins/mcc/usage.module.css, plugins/github/pane.module.css |
+| F58 | Whole focus rings | the buttons of the GitHub pane, the mcc panel and the sidebar's accounts, on a desktop | read the tests | `✔ shows the lists, merges, closes, starts sessions and keeps its settings` and `✔ shows the accounts in the sidebar and in the panel`: nothing around a button cuts the 3 pixels of its ring, on any side | no | plugins/github/pane.module.css, plugins/mcc/usage.module.css |
 
 ## Adding a plugin
 
