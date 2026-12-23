@@ -448,7 +448,10 @@ const focused = (selector: string) => `document.activeElement?.matches(${JSON.st
 /** Puts `text` in place of all that a field holds, as if selected and typed over. */
 const retype = (selector: string, text: string) =>
 	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); it.focus(); it.select(); return document.execCommand("insertText", false, ${JSON.stringify(text)}); })()`;
-/** What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found is an error. */
+/**
+ * What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found
+ * is an error.
+ */
 const cutRings = (selector: string) =>
 	`(() => {
 		const all = document.querySelectorAll(${JSON.stringify(selector)});
@@ -840,6 +843,11 @@ it("shows no total for a cut list, and links to the whole one", { skip: BROWSER_
 			`(() => { const it = document.querySelector("[data-github-rows] > :last-child"); return [it.textContent, it.querySelector("a").getAttribute("href")]; })()`,
 		);
 	const more = "[data-github-more] a";
+	/** Once no read is out: the button waits while one is. */
+	const refresh = async () => {
+		await browser.wait(`!(${there('[data-github-refresh][aria-disabled="true"]')})`);
+		await browser.click("[data-github-refresh]");
+	};
 	assert.deepEqual(await counts(), [`Pull requests ${LIST_MAX}+`, `Issues ${LIST_MAX}+`]);
 	assert.deepEqual(await end(), ["More are open. See all on GitHub", "https://github.com/acme/app/pulls"]);
 	await browser.evaluate(`document.querySelector(${JSON.stringify(more)}).scrollIntoView()`);
@@ -864,7 +872,7 @@ it("shows no total for a cut list, and links to the whole one", { skip: BROWSER_
 	say("glab-mr", upTo(LIST_MAX + 1, mergeRequest));
 	say("glab-issue", upTo(LIST_MAX, gitlabIssue));
 	writeFileSync(join(bin, "offline"), "");
-	await browser.click("[data-github-refresh]");
+	await refresh();
 	await browser.wait(says("Merge requests"));
 	assert.deepEqual(await counts(), [`Merge requests ${LIST_MAX}+`, `Issues ${LIST_MAX}`]);
 	assert.equal(await browser.evaluate(there("[data-github-more]")), false, "fifty and no more are all of them");
@@ -872,7 +880,7 @@ it("shows no total for a cut list, and links to the whole one", { skip: BROWSER_
 	await browser.wait(there(more));
 	assert.deepEqual(await end(), ["More are open. See all on GitLab", `${site}/acme/app/-/merge_requests`]);
 	say("glab-issue", upTo(LIST_MAX + 1, gitlabIssue));
-	await browser.click("[data-github-refresh]");
+	await refresh();
 	await browser.wait(`document.querySelector('[data-github-list="issues"]').textContent.includes("${LIST_MAX}+")`);
 	await browser.click('[data-github-list="issues"]');
 	await browser.wait(there('[data-github-close="51"]'));
@@ -881,6 +889,7 @@ it("shows no total for a cut list, and links to the whole one", { skip: BROWSER_
 	await browser.wait(there(more));
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
 	await browser.evaluate(`document.querySelector(${JSON.stringify(more)}).scrollIntoView()`);
+	assert.deepEqual(await browser.evaluate(lowButtons(more)), []);
 	await picture("cut-phone");
 	assert.deepEqual(browser.errors, []);
 });

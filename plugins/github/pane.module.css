@@ -489,6 +489,11 @@
 		min-inline-size: 44px;
 	}
 
+	/* Beside words, it reaches out of its line without making it higher. */
+	.more a {
+		padding-block: 0.875rem;
+	}
+
 	/* Into the line's own padding, so the line is no higher for it. */
 	.said button {
 		margin: calc(-1 * var(--semantic-dimension-space-padding-small));

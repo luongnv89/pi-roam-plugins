@@ -179,7 +179,10 @@ const there = (selector: string) => `document.querySelector(${JSON.stringify(sel
 const says = (selector: string, text: string) =>
 	`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`;
 
-/** What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found is an error. */
+/**
+ * What `selector` finds whose focus ring, 3 pixels wide, something around it cuts off: its name, and where. None found
+ * is an error.
+ */
 const cutRings = (selector: string) =>
 	`(() => {
 		const all = document.querySelectorAll(${JSON.stringify(selector)});
