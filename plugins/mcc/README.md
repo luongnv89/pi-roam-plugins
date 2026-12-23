@@ -44,7 +44,8 @@ session of every project, and closing it in one closes it in all; your browser r
 - the command that fixes a login that has ended or ends soon, and Devin's overage balance;
 - in a wide panel, the weekly limits of single models, and how old numbers are once that is more than an hour;
 - **Details**: the same limits, when each account was last used, when its login ends, how old its numbers are and when its
-  limits reset, and the device's memory, disk space and speeds in full. Only **↻** reads the limits of single models.
+  limits reset, and the device's memory, disk space and speeds in full. A wide panel has them in a table, a narrower one
+  under each account's name. Only **↻** reads the limits of single models.
 
 **↻** looks every account up now (`mcc usage --all`), which sends each account's login to Anthropic. It never runs by
 itself: between presses the numbers are the ones mcc saved, read every 30 seconds.
