@@ -441,6 +441,8 @@ it("starts no session for who may use the machine but not make one here, nor on 
 	});
 });
 
+/** The page puts the focus in the message box once it is there, which closes a menu opened before. */
+const WRITING = `document.activeElement?.matches('[role="textbox"]')`;
 const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 const focused = (selector: string) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
 /** Puts `text` in place of all that a field holds, as if selected and typed over. */
@@ -471,7 +473,7 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
 	const { path: at } = await startSession(server, page.as);
 	await page.open(`${at}?app=pi.coding.app`);
-	await browser.wait(there("[data-coding-add]"));
+	await browser.wait(WRITING);
 	await browser.click("[data-coding-add]");
 	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
 	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
@@ -571,7 +573,7 @@ it(
 		const { browser, server } = page;
 		const { path: at } = await startSession(server, page.as);
 		await page.open(`${at}?app=pi.coding.app`);
-		await browser.wait(there("[data-coding-add]"));
+		await browser.wait(WRITING);
 		await browser.click("[data-coding-add]");
 		await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
 		await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
@@ -645,7 +647,7 @@ it("is open or closed in all of a project's sessions at once", { skip: BROWSER_S
 	};
 	const close = () => browser.click('[data-pane-close="side:luongnv89.github.pane"]');
 	await page.open(`${first}?app=pi.coding.app`);
-	await browser.wait(there("[data-coding-add]"));
+	await browser.wait(WRITING);
 	assert.equal(await browser.evaluate(there(tab)), false, "nothing opens by itself");
 	await add();
 
@@ -789,7 +791,7 @@ it("shows no total for a cut list, and links to the whole one", { skip: BROWSER_
 	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
 	const { path: at } = await startSession(server, page.as);
 	await page.open(`${at}?app=pi.coding.app`);
-	await browser.wait(there("[data-coding-add]"));
+	await browser.wait(WRITING);
 	await browser.click("[data-coding-add]");
 	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
 	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
@@ -895,7 +897,7 @@ it("says how each pull request stands, and asks only for what is ready", { skip:
 	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
 	const { path: at } = await startSession(server, page.as);
 	await page.open(`${at}?app=pi.coding.app`);
-	await browser.wait(there("[data-coding-add]"));
+	await browser.wait(WRITING);
 	writeFileSync(join(bin, "hold-gh"), "");
 	await browser.click("[data-coding-add]");
 	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));

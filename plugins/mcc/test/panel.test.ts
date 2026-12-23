@@ -173,6 +173,8 @@ it("answers the owner, and nobody else", async () => {
 	);
 });
 
+/** The page puts the focus in the message box once it is there, which closes a menu opened before. */
+const WRITING = `document.activeElement?.matches('[role="textbox"]')`;
 const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 const says = (selector: string, text: string) =>
 	`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`;
@@ -234,6 +236,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 		`(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector(${JSON.stringify(selector)}))`;
 	assert.equal(await browser.evaluate(fits("[data-mcc-sidebar]")), true);
 
+	await browser.wait(WRITING);
 	await browser.click("[data-coding-add]");
 	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
 	await browser.wait(there(entry));
@@ -303,7 +306,7 @@ it("is open or closed in every session at once", { skip: BROWSER_SKIP }, async (
 	const { path: second } = await setUp(server, page.as);
 	const view = '[data-coding-view="side:luongnv89.mcc.pane"]';
 	await page.open(first);
-	await browser.wait(there("[data-composer-field]"));
+	await browser.wait(WRITING);
 	assert.equal(await browser.evaluate(there(view)), false, "nothing opens by itself");
 	await browser.click("[data-coding-add]");
 	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
@@ -334,6 +337,7 @@ it("leaves the sidebar as it is without mcc", { skip: BROWSER_SKIP }, async () =
 	const { browser, server } = page;
 	const { path } = await setUp(server, page.as);
 	await page.open(path);
+	await browser.wait(WRITING);
 	await browser.click("[data-coding-add]");
 	const entry = '[data-coding-add-item="luongnv89.mcc.pane"]';
 	await browser.wait(there(entry));
