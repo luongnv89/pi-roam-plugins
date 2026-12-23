@@ -15,6 +15,8 @@ const TIMEOUT_S = 60;
 const OUTPUT_MAX = 32 * 1024 * 1024;
 
 const ENV: Record<string, string> = {
+	// What git says is matched in English.
+	LC_ALL: "C",
 	NO_COLOR: "1",
 	GH_PROMPT_DISABLED: "1",
 	NO_PROMPT: "1",

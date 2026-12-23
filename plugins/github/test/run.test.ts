@@ -20,6 +20,13 @@ afterEach(() => {
 	rmSync(bin, { recursive: true, force: true });
 });
 
+it("runs programs in English, whatever the machine speaks", async () => {
+	writeFileSync(join(bin, "git"), '#!/bin/sh\necho "$LC_ALL"\n');
+	chmodSync(join(bin, "git"), 0o755);
+	const ran = await runIn(new NodeExecutionEnv({ cwd: bin }), bin)("git", ["status"], context);
+	assert.equal(ran.stdout, "C\n");
+});
+
 it("stops a program that hangs, after a minute unless told otherwise, and says so", async () => {
 	writeFileSync(join(bin, "gh"), '#!/bin/sh\n[ "$1" = hang ] || exit 0\necho Connecting\nsleep 20\n');
 	chmodSync(join(bin, "gh"), 0o755);

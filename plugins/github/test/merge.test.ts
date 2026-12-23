@@ -242,6 +242,18 @@ for (const session of ["the main checkout", "that one"])
 		assert.ok(branches().includes("fix"));
 	});
 
+it("knows a worktree inside another one by a path written in another case", async () => {
+	const work = inWorktree();
+	const nested = join(work.toUpperCase(), "other");
+	const { steps } = await mergeWhile((args) => {
+		if (args[1] !== "list") return undefined;
+		const listed = git(clone, "worktree", "list", "--porcelain");
+		return { code: 0, stdout: `${listed}\n\nworktree ${nested}\nHEAD ${head}\ndetached\n\n`, stderr: "" };
+	});
+	assert.equal(steps.at(-1), `kept the worktree ${work} and its branch fix: the worktree ${nested} is inside it`);
+	assert.ok(existsSync(work));
+});
+
 it("keeps a worktree with submodules, which git removes only by force", async () => {
 	git(clone, "-c", "protocol.file.allow=always", "submodule", "add", join(root, "origin.git"), "sub");
 	git(clone, "commit", "-m", "Add a submodule");
@@ -300,7 +312,7 @@ for (const [what, fails, said, failed] of [
 	[
 		"git won't remove it",
 		(args) => args[1] === "remove",
-		(work) => `couldn't remove the worktree ${work}, so its branch fix stays: fatal: no`,
+		(work) => `couldn't finish removing the worktree ${work}, so its branch fix stays: fatal: no`,
 		true,
 	],
 ] as readonly [string, (args: readonly string[]) => boolean, (work: string) => string, boolean][])

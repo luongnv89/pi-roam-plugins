@@ -241,7 +241,9 @@ async function removeWorktree(
 	if (locked) return done(`${kept}: it's locked`);
 	if (missing) return done(`${kept}: its folder is missing ("git worktree prune" forgets it)`);
 	// git would delete it too, whatever it holds, also when it is locked or the one the session works in.
-	const inside = worktrees.find((worktree) => worktree.path.startsWith(`${path}/`));
+	// Whatever its case: macOS and Windows take a folder's name in any.
+	const folder = `${path}/`.toLowerCase();
+	const inside = worktrees.find((worktree) => worktree.path.toLowerCase().startsWith(folder));
 	if (inside !== undefined) return done(`${kept}: the worktree ${inside.path} is inside it`);
 	// Said in full: git's settings may hide untracked files, also from its own look before it removes a worktree.
 	const look = ["status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"];
@@ -253,7 +255,7 @@ async function removeWorktree(
 		return done(`${kept}: it has submodules, and git removes such a worktree only by force`);
 	return ran.code === 0
 		? undefined
-		: failure(`couldn't remove the worktree ${path}, so its branch ${branch} stays`, ran, "git");
+		: failure(`couldn't finish removing the worktree ${path}, so its branch ${branch} stays`, ran, "git");
 }
 
 /**
