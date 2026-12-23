@@ -53,4 +53,5 @@ itself: between presses the numbers are the ones mcc saved, read every 30 second
 
 - Only an owner of the Pi sees any of it. Agents and guests get nothing.
 - Everything is of the device Pi runs on, also in a session that works on another machine.
-- If mcc is set up with other machines, every read makes mcc ask them over ssh, as `mcc usage` does.
+- Only this device's accounts are read, also where mcc is set up with other machines. mcc 0.12 and 0.13 ask those over
+  ssh at every read; newer ones only with `--remote`, which the plugin never passes.
