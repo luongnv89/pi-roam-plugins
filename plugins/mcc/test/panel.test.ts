@@ -212,6 +212,22 @@ const lowButtons = (selector: string) =>
 			.filter(([, height]) => height < 44);
 	})()`;
 
+/**
+ * The accounts' cells `selector` finds that can't be read whole: not drawn, or past an edge of the panel. Each as
+ * `account: text`. None found is an error.
+ */
+const unseen = (selector: string) =>
+	`(() => {
+		const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+		if (all.length === 0) throw new Error("no cells");
+		const pane = document.querySelector("[data-mcc]");
+		const start = pane.getBoundingClientRect().left + pane.clientLeft;
+		return all.filter((it) => {
+			const { left, right, width } = it.getBoundingClientRect();
+			return width === 0 || left < start || right > start + pane.clientWidth || it.scrollWidth > it.clientWidth;
+		}).map((it) => it.parentElement.dataset.mccAccount + ": " + it.textContent);
+	})()`;
+
 /** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
 const typeOf = (selector: string) =>
 	`(() => {
@@ -298,7 +314,24 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.wait(says('[data-mcc-load="details"]', "GB"));
 	await browser.wait(says('[data-mcc-table="details"] [data-mcc-account="work"]', "13% (3h old)"));
 	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc]")), session);
+	// Every account's reset times too, beside the chat as in a panel with room for a table.
+	const cells = '[data-mcc-table="details"] tbody :is(th, td)';
+	assert.deepEqual(await browser.evaluate(unseen(cells)), []);
+	// There each figure stands after its label, which no column's head gives.
+	const labels = (name: string) =>
+		browser.evaluate<string[]>(
+			`[...document.querySelectorAll('[data-mcc-table="details"] [data-mcc-account="${name}"] td')].map((cell) => getComputedStyle(cell, "::before").content)`,
+		);
+	const shared = ["Fable", "Last used", "Login ends", "Numbers from"];
+	const written = (...all: string[]) => all.map((label) => `"${label} "`);
+	assert.deepEqual(await labels("work"), written(...shared, "5 hours reset", "Week resets"));
+	assert.deepEqual(await labels("devin"), written(...shared, "Resets", "Week resets"));
 	await picture("details");
+	await browser.size({ width: 2400, height: 900, phone: false });
+	await browser.wait(`document.querySelector('[data-mcc-table="details"] thead').getClientRects().length > 0`);
+	assert.deepEqual(await browser.evaluate(unseen(cells)), []);
+	await picture("details-wide");
+	await browser.size({ width: 1360, height: 900, phone: false });
 	await browser.click("[data-mcc-details]");
 	await browser.click("[data-mcc] [data-mcc-refresh]");
 	await browser.wait(says(pane("work"), "97%!!"));
@@ -328,6 +361,12 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	assert.deepEqual(await browser.evaluate(cutRings("[data-mcc] button")), []);
 	assert.deepEqual(await browser.evaluate(lowButtons("[data-mcc] button")), []);
 	await picture("phone");
+	// The panel drawn for a phone starts without the details.
+	await browser.click("[data-mcc-details]");
+	await browser.wait(there(cells));
+	assert.deepEqual(await browser.evaluate(unseen(cells)), []);
+	await browser.wait(fits("[data-mcc]"));
+	await picture("details-phone");
 	assert.deepEqual(browser.errors, []);
 });
 

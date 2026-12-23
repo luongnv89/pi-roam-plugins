@@ -1,3 +1,10 @@
+## [0.2.2]
+
+### Fixed
+
+- The details show when each account's limits reset without scrolling sideways: where the panel is too narrow for the
+  table, as beside the chat and on a phone, each account's figures stand under its name.
+
 ## [0.2.1]
 
 ### Changed

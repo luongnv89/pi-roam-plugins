@@ -86,6 +86,7 @@ export function AccountsTable({ accounts, here, now, brief = false }: TableProps
 	);
 }
 
+/** In a panel too narrow for its columns, each account's figures stand under its name, after their `data-label`. */
 export function DetailsTable({ accounts, here, now }: TableProps) {
 	const { t, locale } = useMessages(messages);
 	const ago = (iso: string) => since(iso, now) || "–";
@@ -111,6 +112,7 @@ export function DetailsTable({ accounts, here, now }: TableProps) {
 				{accounts.map((account) => {
 					const left = until(account.loginEndsAt, now);
 					const firstResets = clock(account.first?.resetsAt ?? "", now, locale);
+					const daily = account.provider === "devin";
 					return (
 						<tr data-mcc-account={account.name} key={account.name}>
 							<th scope="row">
@@ -120,12 +122,12 @@ export function DetailsTable({ accounts, here, now }: TableProps) {
 								<NameWords account={account} />
 							</th>
 							{models.map((name) => (
-								<td key={name}>
+								<td data-label={name} key={name}>
 									<Model account={account} name={name} now={now} />
 								</td>
 							))}
-							<td>{ago(account.lastActivity)}</td>
-							<td data-level={account.loginWarning ? "warning" : undefined}>
+							<td data-label={t("used")}>{ago(account.lastActivity)}</td>
+							<td data-label={t("login")} data-level={account.loginWarning ? "warning" : undefined}>
 								{left === "now" ? (
 									t("ended")
 								) : left === "" ? (
@@ -136,16 +138,14 @@ export function DetailsTable({ accounts, here, now }: TableProps) {
 									<Units time={left} />
 								)}
 							</td>
-							<td data-level={isOld(account.updatedAt, now) ? "warning" : undefined}>
+							<td data-label={t("read")} data-level={isOld(account.updatedAt, now) ? "warning" : undefined}>
 								{ago(account.updatedAt)}
 							</td>
-							<td>
-								{firstResets !== "" && account.provider === "devin" ? (
-									<span className={styles.quiet}>{t("daily")} </span>
-								) : null}
+							<td data-label={t(daily ? "resets" : "firstResets")}>
+								{daily && firstResets !== "" ? <span className={styles.quiet}>{t("daily")} </span> : null}
 								{firstResets || "–"}
 							</td>
-							<td>{clock(account.week?.resetsAt ?? "", now, locale) || "–"}</td>
+							<td data-label={t("weekResets")}>{clock(account.week?.resetsAt ?? "", now, locale) || "–"}</td>
 						</tr>
 					);
 				})}

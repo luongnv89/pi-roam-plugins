@@ -128,7 +128,7 @@
 	font-weight: inherit;
 }
 
-.details :is(th, td):not(:last-child) {
+.details :is(th, td):where(:not(:last-child)) {
 	padding-inline-end: var(--semantic-dimension-space-padding-medium);
 }
 
@@ -221,6 +221,41 @@
 
 .details tbody tr {
 	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+}
+
+/* Too narrow for all the columns, the last ones would stand past the edge: every account's figures go under its name,
+ * each after its label, in columns that line up from account to account. */
+@container (inline-size < 48rem) {
+	.details,
+	.details tbody {
+		display: block;
+	}
+
+	.details thead {
+		display: none;
+	}
+
+	.details tbody tr {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr));
+		column-gap: var(--semantic-dimension-space-gap-medium);
+		padding-block: var(--semantic-dimension-space-padding-xx-small);
+	}
+
+	.details tbody :is(th, td) {
+		padding: 0;
+		white-space: normal;
+	}
+
+	.details tbody th {
+		grid-column: 1 / -1;
+	}
+
+	.details tbody td::before {
+		content: attr(data-label) " ";
+		margin-inline-end: 0.25em;
+		color: var(--semantic-color-text-secondary);
+	}
 }
 
 .mark {

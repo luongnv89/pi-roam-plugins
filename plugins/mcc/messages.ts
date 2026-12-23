@@ -31,6 +31,7 @@ export const messages = mccPlugin.messages({
 		read: "Numbers from",
 		firstResets: "5 hours reset",
 		weekResets: "Week resets",
+		resets: "Resets",
 		resetsIn: (left: string) => `Starts over in ${left}`,
 		daily: "daily",
 		trouble: "Needs a look: the mcc usage panel says why",
