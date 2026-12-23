@@ -1,3 +1,9 @@
+## [0.2.1]
+
+### Fixed
+
+- A merged or closed row leaves the list as soon as it is done, also when the list was read again meanwhile.
+
 ## [0.2.0]
 
 ### Added

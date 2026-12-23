@@ -57,7 +57,7 @@ const HEAD = "c".repeat(40);
 /** Holds a stand-in back while the file `$1` is beside it. */
 const HOLD = `held() { while [ -e "$here/$1" ]; do sleep 0.05; done; }`;
 
-/** Answers from files beside it, and writes down what it was asked; reads wait while `hold-gh` is there. */
+/** Answers from files beside it, and writes down what it was asked; reads wait while `hold-gh` is there, acts `hold-act`. */
 const GH = `#!/bin/sh
 here="$(dirname "$0")"
 ${HOLD}
@@ -68,8 +68,8 @@ case "$1 $2" in
 	"pr list") cat "$here/pulls.json" ;;
 	"issue list") cat "$here/issues.json" ;;
 	"pr view") if [ -e "$here/merged" ]; then cat "$here/after.json"; else cat "$here/before.json"; fi ;;
-	"pr merge") touch "$here/merged"; echo '[]' > "$here/pulls.json" ;;
-	"issue close")
+	"pr merge") held hold-act; touch "$here/merged"; echo '[]' > "$here/pulls.json" ;;
+	"issue close") held hold-act
 		if [ "$3" = 9 ]; then echo "GraphQL: no rights to close it" >&2; exit 1; fi ;;
 	"api --hostname") echo '{"object":{"sha":"${HEAD}"}}' ;;
 	*) echo "unknown $*" >&2; exit 1 ;;
@@ -385,6 +385,68 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 	await picture("phone");
 	assert.deepEqual(browser.errors, []);
 });
+
+it(
+	"takes a merged or closed row away at once, also after a refresh during the act",
+	{ skip: BROWSER_SKIP },
+	async () => {
+		page = await openPage(
+			{ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } },
+			context,
+		);
+		const { browser, server } = page;
+		const { path: at } = await startSession(server, page.as);
+		await page.open(`${at}?app=pi.coding.app`);
+		await browser.wait(there("[data-coding-add]"));
+		await browser.click("[data-coding-add]");
+		await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+		await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+		await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
+		await browser.wait(there('[data-github-item="34"]'));
+
+		const count = (call: string) => asked().filter((line) => line.includes(`|${call}`)).length;
+		const called = async (call: string, times: number) => {
+			while (count(call) < times) await new Promise((next) => setTimeout(next, 20));
+		};
+		const idle = () => browser.wait(`!(${there('[data-github-refresh][aria-disabled="true"]')})`);
+		/** Confirms an act on a row, and has a whole read start and answer, the row still in it, before the act is done. */
+		const actDuringRead = async (act: "merge" | "close", number: number, call: string) => {
+			const row = `[data-github-item="${number}"]`;
+			await idle();
+			writeFileSync(join(bin, "hold-act"), "");
+			await browser.click(`[data-github-${act}="${number}"]`);
+			await browser.wait(there(`[data-github-confirm="${act}"]`));
+			await browser.settled(`[data-github-confirm="${act}"]`);
+			await browser.click(`[data-github-confirm="${act}"] button:last-of-type`);
+			await called(call, 1);
+			const lists = count("issue list");
+			// As the timer does: a press beside the question would close it.
+			await browser.evaluate(`document.querySelector("[data-github-refresh]").click()`);
+			await called("issue list", lists + 1);
+			await idle();
+			assert.equal(await browser.evaluate(there(row)), true, "still open for the site");
+			// The read that follows the act gets no answer: the row goes without one.
+			writeFileSync(join(bin, "hold-gh"), "");
+			rmSync(join(bin, "hold-act"));
+			await browser.wait(`!(${there(row)})`);
+			assert.equal(await browser.evaluate(there('[data-github-refresh][aria-disabled="true"]')), true);
+		};
+		await actDuringRead("merge", 34, "pr merge");
+		await browser.wait(says("Merged #34"));
+		rmSync(join(bin, "hold-gh"));
+
+		await browser.click('[data-github-list="issues"]');
+		await browser.wait(there('[data-github-item="12"]'));
+		await actDuringRead("close", 12, "issue close");
+		await browser.wait(says("Closed #12."));
+		assert.equal(await browser.evaluate(there('[data-github-item="9"]')), true);
+
+		// The site has the last word: an issue open again by the read that follows is back.
+		rmSync(join(bin, "hold-gh"));
+		await browser.wait(there('[data-github-item="12"]'));
+		assert.deepEqual(browser.errors, []);
+	},
+);
 
 it("is open or closed in all of a project's sessions at once", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
