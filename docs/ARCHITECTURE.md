@@ -16,12 +16,19 @@ holds the one set of dependencies, checks and tests. Plugins ship as TypeScript:
 
 ## Statusline
 
-- **From the server**: `Status` answers the load of the device Pi runs on (`machine.ts`), only to someone who may use that
-  machine in that session. One measure serves every page for five seconds; a page asks every ten while it is visible.
+- **From the server** (`server.ts`): `Status` answers the load and the host name of the device Pi runs on (`machine.ts`). It
+  refuses anyone who isn't in the session. Someone in it who may not use that machine there gets `null`, checked at every
+  call; so does everyone who asks about another machine.
+- **How often** (`polled.ts`): a page asks for the load every ten seconds while it is visible, and one measure serves every
+  page for five. It asks for the host name every ten minutes, and only while the device still has the name "This device".
 - **From what the page already holds**: the context's zone and the speed, worked out from the conversation (`figures.ts`).
   They add no request.
-- **On the page**: `line.tsx` is a part of the message box's footer. `line.module.css` places it between the model picker
-  and Pi Roam's own figures, or on a line of its own where there is little room.
+- **The figures** (`line.tsx`) are a part of the message box's footer. `line.module.css` places them between the model picker
+  and Pi Roam's own figures, or on a line of their own where there is little room.
+- **Where the session works** (`where.tsx`) is a second line, under the message box: the machine, the project (or Global) and
+  the folder. The machine goes by the name people gave it, or by its host name while it is still "This device". The line
+  stays empty until that name is there, for three seconds at most for the machine and three more for its host name. A folder
+  below the machine's home shows as `~/…`; its tooltip, and a popover at a press, give the whole path.
 - **The setting**: `preference.ts`, declared by the server and drawn by the page.
 
 ## Own server
