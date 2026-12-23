@@ -48,7 +48,7 @@ import {
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
-import { Panel } from "../contract.ts";
+import { LIST_MAX, Panel } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const plugins = [TEST_MODEL_PROVIDER, ROOT];
@@ -96,7 +96,11 @@ const pull = {
 	reviewDecision: "APPROVED",
 	statusCheckRollup: [{ status: "COMPLETED", conclusion: "SUCCESS" }],
 };
-const issue = (number: number, title: string) => ({
+const pullRequest = (number: number) => ({ ...pull, number, title: `Pull request ${number}` });
+/** Items 1 to `count`, the newest first, as the sites list them. */
+const upTo = <T>(count: number, item: (number: number) => T) =>
+	Array.from({ length: count }, (_, at) => item(count - at));
+const issue = (number: number, title = `Issue ${number}`) => ({
 	number,
 	title,
 	body: "Steps to see it: open two windows, then close the first.",
@@ -231,7 +235,7 @@ function onGitlab(remote: string, site: string): void {
 	say("glab-issue", [gitlabIssue(4, url)]);
 	say("glab-label", [{ name: "bug", color: "#d73a4a" }]);
 }
-const mergeRequest = (iid: number, url: string) => ({
+const mergeRequest = (iid: number, url = "https://gitlab.com/acme/app") => ({
 	iid,
 	title: `Merge request ${iid}`,
 	description: "Why it is needed.",
@@ -243,7 +247,7 @@ const mergeRequest = (iid: number, url: string) => ({
 	updated_at: "2026-12-20T10:00:00Z",
 	web_url: `${url}/-/merge_requests/${iid}`,
 });
-const gitlabIssue = (iid: number, url: string) => ({
+const gitlabIssue = (iid: number, url = "https://gitlab.com/acme/app") => ({
 	iid,
 	title: `Issue ${iid}`,
 	description: "",
@@ -377,6 +381,38 @@ it("reads a repository on GitLab, also one with nothing open and one whose host 
 		assert.deepEqual([own.forge, own.url, own.pulls.length], ["gitlab", "https://code.acme.test/acme/app", 1]);
 		assert.ok(asked().some((line) => line.startsWith(`${folder}|repo view`)));
 	});
+});
+
+it("says that a list was cut, on either site, and never of a whole one", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const read = async () => {
+			const answer = await panel.read({ at: { machine, folder } }, ctx);
+			assert.ok(answer.kind === "ready", JSON.stringify(answer));
+			const { pulls, pullsMore, issues, issuesMore } = answer.repo;
+			return [pulls.length, pullsMore, issues.length, issuesMore];
+		};
+		say("pulls", upTo(LIST_MAX + 1, pullRequest));
+		say("issues", upTo(LIST_MAX, issue));
+		assert.deepEqual(await read(), [LIST_MAX, true, LIST_MAX, false]);
+		onGitlab("https://gitlab.com/acme/app.git", "https://gitlab.com");
+		say("glab-mr", upTo(LIST_MAX, mergeRequest));
+		say("glab-issue", upTo(LIST_MAX + 1, gitlabIssue));
+		assert.deepEqual(await read(), [LIST_MAX, false, LIST_MAX, true]);
+	});
+	// Each site prints no more than it is asked for.
+	for (const list of [
+		"|pr list --limit",
+		"|issue list --limit",
+		"|glab mr list --per-page",
+		"|glab issue list --per-page",
+	])
+		assert.ok(
+			asked().some((line) => line.includes(`${list} ${LIST_MAX + 1} `)),
+			list,
+		);
 });
 
 it("starts no session for who may use the machine but not make one here, nor on GitLab", async () => {
@@ -744,6 +780,76 @@ it(
 		assert.deepEqual(browser.errors, []);
 	},
 );
+
+it("shows no total for a cut list, and links to the whole one", { skip: BROWSER_SKIP }, async () => {
+	say("pulls", upTo(LIST_MAX + 1, pullRequest));
+	say("issues", upTo(LIST_MAX + 1, issue));
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1360, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const picture = (name: string) => browser.screenshot(join(process.env.SHOTS ?? root, `github-${name}.png`));
+	const { path: at } = await startSession(server, page.as);
+	await page.open(`${at}?app=pi.coding.app`);
+	await browser.wait(there("[data-coding-add]"));
+	await browser.click("[data-coding-add]");
+	await browser.wait(there('[data-coding-add-item="luongnv89.github.pane"]'));
+	await browser.settled('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.click('[data-coding-add-item="luongnv89.github.pane"]');
+	await browser.wait(there("[data-github-item]"));
+
+	const counts = () =>
+		browser.evaluate<string[]>(
+			`[...document.querySelectorAll("[data-github-list]")].map((it) => it.textContent.replace(/\\s+/g, " "))`,
+		);
+	/** Under the last row: its words and where its link goes. */
+	const end = () =>
+		browser.evaluate<string[]>(
+			`(() => { const it = document.querySelector("[data-github-rows] > :last-child"); return [it.textContent, it.querySelector("a").getAttribute("href")]; })()`,
+		);
+	const more = "[data-github-more] a";
+	assert.deepEqual(await counts(), [`Pull requests ${LIST_MAX}+`, `Issues ${LIST_MAX}+`]);
+	assert.deepEqual(await end(), ["More are open. See all on GitHub", "https://github.com/acme/app/pulls"]);
+	await browser.evaluate(`document.querySelector(${JSON.stringify(more)}).scrollIntoView()`);
+	await picture("cut");
+	await browser.click('[data-github-list="issues"]');
+	await browser.wait(there('[data-github-close="2"]'));
+	assert.deepEqual(await end(), ["More are open. See all on GitHub", "https://github.com/acme/app/issues"]);
+	// The last row closed, the focus goes to the one before it, past that line.
+	await browser.click('[data-github-close="2"]');
+	await browser.wait(there('[data-github-confirm="close"]'));
+	await browser.settled('[data-github-confirm="close"]');
+	await browser.click('[data-github-confirm="close"] button:last-of-type');
+	await browser.wait(focused('[data-github-close="3"]'));
+	await browser.click("[data-github-autopilot]");
+	await browser.click("[data-github-all]");
+	await browser.wait(says(`of ${LIST_MAX}+ chosen`));
+	await browser.click("[data-github-cancel]");
+
+	// A GitLab of one's own, whose address the link keeps.
+	const site = "https://code.acme.test";
+	onGitlab(`${site}/acme/app.git`, site);
+	say("glab-mr", upTo(LIST_MAX + 1, mergeRequest));
+	say("glab-issue", upTo(LIST_MAX, gitlabIssue));
+	writeFileSync(join(bin, "offline"), "");
+	await browser.click("[data-github-refresh]");
+	await browser.wait(says("Merge requests"));
+	assert.deepEqual(await counts(), [`Merge requests ${LIST_MAX}+`, `Issues ${LIST_MAX}`]);
+	assert.equal(await browser.evaluate(there("[data-github-more]")), false, "fifty and no more are all of them");
+	await browser.click('[data-github-list="pulls"]');
+	await browser.wait(there(more));
+	assert.deepEqual(await end(), ["More are open. See all on GitLab", `${site}/acme/app/-/merge_requests`]);
+	say("glab-issue", upTo(LIST_MAX + 1, gitlabIssue));
+	await browser.click("[data-github-refresh]");
+	await browser.wait(`document.querySelector('[data-github-list="issues"]').textContent.includes("${LIST_MAX}+")`);
+	await browser.click('[data-github-list="issues"]');
+	await browser.wait(there('[data-github-close="51"]'));
+	assert.deepEqual(await end(), ["More are open. See all on GitLab", `${site}/acme/app/-/issues`]);
+	await browser.size({ width: 390, height: 844, phone: true });
+	await browser.wait(there(more));
+	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+	await browser.evaluate(`document.querySelector(${JSON.stringify(more)}).scrollIntoView()`);
+	await picture("cut-phone");
+	assert.deepEqual(browser.errors, []);
+});
 
 it("says how each pull request stands, and asks only for what is ready", { skip: BROWSER_SKIP }, async () => {
 	const checks = (conclusion: string) => [

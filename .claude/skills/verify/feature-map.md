@@ -61,6 +61,8 @@ A skipped test makes its rows UNVERIFIED.
 | F49 | Rows to come | the first read under way | read the test; look at `github-waiting.png` | the test of F46; the picture shows three grey placeholder rows | no | plugins/github/pane.tsx |
 | F50 | A merged or closed row goes at once | a merge or a close, the list read again meanwhile | read the test | `✔ takes a merged or closed row away at once, also after a refresh during the act` | no | plugins/github/use-repo.ts |
 | F52 | A prompt that can't be saved says why | `[data-github-settings]`, a button's prompt | read the tests; look at `github-settings-long.png` | the test of F19, and `✔ says what is wrong with a prompt: no placeholder, or else too long`; the picture shows `Use at most 2,000 characters.` in place of the hint under Auto-pilot's prompt, and a greyed Save | no | plugins/github/settings.tsx, plugins/github/prompts.ts |
+| F56 | A cut list says so | more than 50 open | read the tests; look at `github-cut.png` and `github-cut-phone.png` | `✔ says that a list was cut, on either site, and never of a whole one` and `✔ shows no total for a cut list, and links to the whole one`; the first picture shows `50+` on both tabs and, under the last row, `More are open. See all on GitHub`; the second `See all on GitLab`, nothing cut | no | plugins/github/read.ts, plugins/github/pane.tsx |
+| F57 | A repository on GitLab | a remote on gitlab.com or a host of one's own | read the tests | `✔ reads a repository on GitLab, also one with nothing open and one whose host names no site`, and `✔ starts no session for who may use the machine but not make one here, nor on GitLab` | no | plugins/github/read.ts, plugins/github/start.ts, plugins/github/server.ts |
 
 ## mcc usage
 

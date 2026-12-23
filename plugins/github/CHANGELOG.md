@@ -1,3 +1,10 @@
+## [0.4.0]
+
+### Added
+
+- When more than 50 are open, the tab says `50+` instead of 50, and a link under the last row opens the whole list on the
+  site.
+
 ## [0.3.1]
 
 ### Fixed

@@ -25,7 +25,7 @@ import { ACTIONS, LABEL_MAX, PROMPT_MAX } from "./prompts.ts";
 // The plugin's message catalog, for translations.
 export { messages } from "./messages.ts";
 
-/** The most of each list, as both command lines are asked for. */
+/** The most of each list. */
 export const LIST_MAX = 50;
 
 const Numbered = int({ min: 1, max: Number.MAX_SAFE_INTEGER });
@@ -65,7 +65,8 @@ export type Issue = Static<typeof Issue>;
 
 /**
  * A repository and what is open in it. `method`: how a merge would merge (`""`: the repository allows none, or its site
- * didn't say). A list that couldn't be read is empty, its reason in `pullsError` or `issuesError`.
+ * didn't say). A list that couldn't be read is empty, its reason in `pullsError` or `issuesError`; `pullsMore` and
+ * `issuesMore`: the site has more open than the list, how many is not known.
  */
 export const Repo = obj({
 	forge: oneOf("github", "gitlab"),
@@ -75,8 +76,10 @@ export const Repo = obj({
 	url: str(),
 	method: oneOf("squash", "merge", "rebase", "project", ""),
 	pulls: arr(Pull, { max: LIST_MAX }),
+	pullsMore: bool(),
 	pullsError: str(),
 	issues: arr(Issue, { max: LIST_MAX }),
+	issuesMore: bool(),
 	issuesError: str(),
 });
 export type Repo = Static<typeof Repo>;
@@ -111,7 +114,7 @@ export type AfterMerge = Static<typeof AfterMerge>;
  * not use its machine: the command lines there are signed in as the machine's owner.
  */
 export const Panel = githubPlugin.remote("panel", {
-	version: 1,
+	version: 2,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
 	admission: obj({}),

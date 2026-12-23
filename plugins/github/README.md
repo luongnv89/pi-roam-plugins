@@ -23,7 +23,8 @@ It is [rex-extensions' GitHub panel](https://github.com/luongnv89/rex-extensions
 In a session press **+** beside its tabs and choose **GitHub**. It is then open in every session of the same project, new
 ones too, and closing it in one closes it in all; your browser remembers it for each project. The view follows the folder the conversation works in,
 and reads the site again every two minutes and on **↻**. A read that fails says why over the list it had. A title opens
-its page in your browser.
+its page in your browser. Each list shows at most 50: where more are open its tab says `50+`, and a link under the last row
+opens the whole list on the site.
 
 - **Resolve** and **Review** (GitHub) start a new session beside this one, in the same folder and with the same model, and
   send it the issue's or the pull request's number. The agent uses the `issue-resolver` or `issue-pr-review` skill of

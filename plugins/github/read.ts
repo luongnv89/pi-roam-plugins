@@ -47,18 +47,31 @@ async function readFrom(forge: Forge, run: Run, context: Context): Promise<Omit<
 	try {
 		const { name, url, method } = forge.repo(JSON.parse(repo.stdout));
 		const colors = labels?.code === 0 ? colorsOf(JSON.parse(labels.stdout)) : new Map<string, string>();
-		const [open, pullsError] = rowsOf(pulls, forge, forge.pull);
-		const [reported, issuesError] = rowsOf(issues, forge, (json) => forge.issue(json, colors));
-		return { forge: forge.id, name, url, method, pulls: open, pullsError, issues: reported, issuesError };
+		const open = rowsOf(pulls, forge, forge.pull);
+		const reported = rowsOf(issues, forge, (json) => forge.issue(json, colors));
+		return {
+			forge: forge.id,
+			name,
+			url,
+			method,
+			pulls: open.rows,
+			pullsMore: open.more,
+			pullsError: open.error,
+			issues: reported.rows,
+			issuesMore: reported.more,
+			issuesError: reported.error,
+		};
 	} catch (error) {
 		return `${forge.program}: ${error instanceof Error ? error.message : String(error)}`;
 	}
 }
 
-/** The items `ran` printed, or none and why. */
-function rowsOf<T>(ran: Ran, { program }: Forge, item: (json: unknown) => T): [T[], string] {
-	if (ran.code !== 0) return [[], whyOf(ran, program)];
+type Rows<T> = { readonly rows: T[]; readonly more: boolean; readonly error: string };
+
+/** The items `ran` printed, as many as are shown and whether there are more; or none and why. */
+function rowsOf<T>(ran: Ran, { program }: Forge, item: (json: unknown) => T): Rows<T> {
+	if (ran.code !== 0) return { rows: [], more: false, error: whyOf(ran, program) };
 	// glab prints nothing for an empty list.
-	if (ran.stdout.trim() === "") return [[], ""];
-	return [list(JSON.parse(ran.stdout)).slice(0, LIST_MAX).map(item), ""];
+	const printed = ran.stdout.trim() === "" ? [] : list(JSON.parse(ran.stdout));
+	return { rows: printed.slice(0, LIST_MAX).map(item), more: printed.length > LIST_MAX, error: "" };
 }

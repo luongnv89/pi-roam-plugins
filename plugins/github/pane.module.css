@@ -218,6 +218,23 @@
 	background: var(--semantic-color-background-fill-secondary-information);
 }
 
+/* Under a cut list's last row, in line with the rows' words. */
+.more {
+	padding: var(--semantic-dimension-space-padding-large) var(--github-bleed);
+	padding-inline-start: calc(
+		var(--github-bleed) +
+		var(--semantic-dimension-size-small) +
+		var(--semantic-dimension-space-gap-small)
+	);
+	border-block-start: var(--semantic-dimension-border-width-default) solid var(--semantic-color-border-secondary);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.more a {
+	font: inherit;
+}
+
 /* The whole row checks it: the box's own press area, laid over the row. Its title stays a link above that. */
 .check {
 	position: static;
