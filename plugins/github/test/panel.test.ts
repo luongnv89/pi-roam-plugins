@@ -1,4 +1,4 @@
-// The pane on a real server, in a real git repository, with a stand-in for gh on the PATH and for githubstatus.com:
+// The pane on a real server, in a real git repository, with stand-ins for gh and glab on the PATH and for githubstatus.com:
 // who is answered, a session started with its first message, and (when browser tests are asked for) the whole pane.
 import "./own-repositories.ts";
 import assert from "node:assert/strict";
@@ -74,6 +74,13 @@ case "$1 $2" in
 	"api --hostname") echo '{"object":{"sha":"${HEAD}"}}' ;;
 	*) echo "unknown $*" >&2; exit 1 ;;
 esac
+`;
+
+/** Prints the file named after its command; an empty one for an empty list, for which glab prints nothing. */
+const GLAB = `#!/bin/sh
+here="$(dirname "$0")"
+echo "$PWD|glab $*" >> "$here/asked"
+cat "$here/glab-$1.json"
 `;
 
 const pull = {
@@ -213,6 +220,39 @@ async function another(on: TestServer, owner: PagePerson, project?: WorkspaceId)
 	}, context);
 }
 
+/** Puts the repository on a GitLab, at `remote`, with what glab says of it: one merge request and one issue. */
+function onGitlab(remote: string, site: string): void {
+	execFileSync("git", ["remote", "set-url", "origin", remote], { cwd: folder, stdio: "pipe" });
+	writeFileSync(join(bin, "glab"), GLAB);
+	chmodSync(join(bin, "glab"), 0o755);
+	const url = `${site}/acme/app`;
+	say("glab-repo", { path_with_namespace: "acme/app", web_url: url, default_branch: "main" });
+	say("glab-mr", [mergeRequest(3, url)]);
+	say("glab-issue", [gitlabIssue(4, url)]);
+	say("glab-label", [{ name: "bug", color: "#d73a4a" }]);
+}
+const mergeRequest = (iid: number, url: string) => ({
+	iid,
+	title: `Merge request ${iid}`,
+	description: "Why it is needed.",
+	author: { username: "ann" },
+	source_branch: `change-${iid}`,
+	sha: HEAD,
+	draft: false,
+	detailed_merge_status: "mergeable",
+	updated_at: "2026-12-20T10:00:00Z",
+	web_url: `${url}/-/merge_requests/${iid}`,
+});
+const gitlabIssue = (iid: number, url: string) => ({
+	iid,
+	title: `Issue ${iid}`,
+	description: "",
+	author: { username: "bo" },
+	labels: ["bug"],
+	updated_at: "2026-12-21T10:00:00Z",
+	web_url: `${url}/-/issues/${iid}`,
+});
+
 /** `fn` with `who`'s panel of `session`. */
 async function withPanel<T>(
 	who: PagePerson,
@@ -295,6 +335,74 @@ it("starts a session beside this one, in the repository, with the prompt as the 
 		},
 		within("the answer", context),
 	);
+});
+
+it("reads a repository on GitLab, also one with nothing open and one whose host names no site", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine } = await startSession(t, owner);
+	await withPanel(owner, session, async (panel, ctx) => {
+		const read = async () => {
+			const answer = await panel.read({ at: { machine, folder } }, ctx);
+			assert.ok(answer.kind === "ready", JSON.stringify(answer));
+			return answer.repo;
+		};
+		onGitlab("git@gitlab.com:acme/app.git", "https://gitlab.com");
+		const { pulls, issues, ...repo } = await read();
+		assert.deepEqual(
+			[repo.forge, repo.name, repo.url, repo.method, repo.dotCom, repo.pullsError, repo.issuesError],
+			["gitlab", "acme/app", "https://gitlab.com/acme/app", "project", false, "", ""],
+		);
+		assert.deepEqual(
+			pulls.map(({ ref, branch, url }) => [ref, branch, url]),
+			[["!3", "change-3", "https://gitlab.com/acme/app/-/merge_requests/3"]],
+		);
+		assert.deepEqual(
+			issues.map(({ ref, labels }) => [ref, labels]),
+			[["#4", [{ name: "bug", color: "d73a4a" }]]],
+		);
+		assert.ok(
+			asked().every((line) => line.startsWith(`${folder}|glab `)),
+			"only glab is asked, in the repository's top folder",
+		);
+
+		for (const list of ["mr", "issue"]) writeFileSync(join(bin, `glab-${list}.json`), "");
+		const empty = await read();
+		assert.deepEqual([empty.pulls, empty.pullsError, empty.issues, empty.issuesError], [[], "", [], ""]);
+
+		// gh is asked first, and doesn't know the host.
+		onGitlab("ssh://git@code.acme.test:2222/acme/app.git", "https://code.acme.test");
+		writeFileSync(join(bin, "offline"), "");
+		const own = await read();
+		assert.deepEqual([own.forge, own.url, own.pulls.length], ["gitlab", "https://code.acme.test/acme/app", 1]);
+		assert.ok(asked().some((line) => line.startsWith(`${folder}|repo view`)));
+	});
+});
+
+it("starts no session for who may use the machine but not make one here, nor on GitLab", async () => {
+	t = await testServer({ plugins }, context);
+	const owner = await machineOwner(t, context);
+	const { session, machine, model } = await startSession(t, owner);
+	const at = { machine, folder };
+	const ask = {
+		at,
+		model,
+		action: "resolve" as const,
+		numbers: [12],
+		label: "Fix",
+		template: "Fix issue #{number}.",
+	};
+	const refusal = (key: string) => ({ details: { message: { namespace: "luongnv89.github", key, params: [] } } });
+	// An Editor of the session alone: Use of its machine goes by the role there, making a session beside it by the project's.
+	const guest = await person(t, { name: "Bo", in: [session], role: "editor" }, context);
+	await withPanel(guest, session, async (panel, ctx) => {
+		assert.equal((await panel.read({ at }, ctx)).kind, "ready", "may use the machine");
+		await assert.rejects(panel.start(ask, ctx), refusal("mayNotStart"));
+	});
+	onGitlab("https://gitlab.com/acme/app.git", "https://gitlab.com");
+	await withPanel(owner, session, async (panel, ctx) => {
+		await assert.rejects(panel.start(ask, ctx), refusal("githubOnly"));
+	});
 });
 
 const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
