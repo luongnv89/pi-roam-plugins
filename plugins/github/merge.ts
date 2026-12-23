@@ -185,9 +185,75 @@ export function isBranchName(name: string): boolean {
 	);
 }
 
+type Worktree = {
+	readonly path: string;
+	/** `undefined`: on no branch, as in the middle of a rebase. */
+	readonly branch: string | undefined;
+	/** The main checkout, which git lists first. */
+	readonly isMain: boolean;
+	readonly locked: boolean;
+	/** Its folder is missing: deleted, moved, or on a disk that isn't there now. */
+	readonly missing: boolean;
+};
+
+/** What `git worktree list --porcelain` says: a paragraph for each worktree, a line for each fact. */
+function worktreesIn(stdout: string): readonly Worktree[] {
+	return stdout
+		.split("\n\n")
+		.filter((paragraph) => paragraph.trim() !== "")
+		.map((paragraph, index) => {
+			const facts = new Map(
+				paragraph.split("\n").map((line): [string, string] => {
+					const [name = ""] = line.split(" ", 1);
+					return [name, line.slice(name.length + 1)];
+				}),
+			);
+			return {
+				path: facts.get("worktree") ?? "",
+				branch: facts.get("branch")?.replace(/^refs\/heads\//, ""),
+				isMain: index === 0,
+				locked: facts.has("locked"),
+				missing: facts.has("prunable"),
+			};
+		});
+}
+
+type Git = (...args: string[]) => Promise<Ran>;
+
+/** The repository's worktrees; none when git can't list them: it still refuses to delete a branch one of them is on. */
+async function listWorktrees(git: Git): Promise<readonly Worktree[]> {
+	const ran = await git("worktree", "list", "--porcelain");
+	return ran.code === 0 ? worktreesIn(ran.stdout) : [];
+}
+
+/**
+ * Removes a worktree on the merged branch, whose tip is the commit that merged; `undefined`: done, else why it stays.
+ * Never forced, so git looks for changes once more itself.
+ */
+async function removeWorktree(
+	{ path, isMain, locked, missing }: Worktree,
+	branch: string,
+	git: Git,
+): Promise<Step | undefined> {
+	if (isMain) return done(`kept the local ${branch}: the main checkout ${path} is on it`);
+	const kept = `kept the worktree ${path} and its branch ${branch}`;
+	if (locked) return done(`${kept}: it's locked`);
+	if (missing) return done(`${kept}: its folder is missing ("git worktree prune" forgets it)`);
+	// Said in full: git's settings may hide untracked files, also from its own look before it removes a worktree.
+	const look = ["status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"];
+	const status = await git("-C", path, ...look);
+	if (status.code !== 0) return failure(`${kept}, its changes can't be read`, status, "git");
+	if (status.stdout.trim() !== "") return done(`${kept}: it has uncommitted or untracked files`);
+	const ran = await git("worktree", "remove", path);
+	return ran.code === 0
+		? undefined
+		: failure(`couldn't remove the worktree ${path}, so its branch ${branch} stays`, ran, "git");
+}
+
 /**
  * Brings the checkout back to the default branch: off the merged branch when nothing is uncommitted, pulled fast-forward
- * only, and the local copy of the merged branch deleted while its tip is still the commit that merged.
+ * only, and the local copy of the merged branch deleted while its tip is still the commit that merged. A worktree on that
+ * branch goes first, if it has nothing to lose; else both stay.
  */
 async function tidyCheckout(
 	repo: RepoFacts,
@@ -211,7 +277,12 @@ async function tidyCheckout(
 		unchanged = status.stdout.trim() === "";
 	}
 	if (current === branch) {
-		if (!unchanged) steps.push(done(`stayed on ${branch}: it has uncommitted changes`));
+		const worktrees = await listWorktrees(git);
+		const own = worktrees.find((worktree) => worktree.branch === branch && !worktree.isMain);
+		const stayed = `stayed on ${branch}${own === undefined ? "" : ` in ${own.path}`}`;
+		const taken = worktrees.find((worktree) => worktree.branch === main);
+		if (!unchanged) steps.push(done(`${stayed}: it has uncommitted changes`));
+		else if (taken !== undefined) steps.push(done(`${stayed}: ${main} is open in ${taken.path}`));
 		else {
 			const ran = await git("switch", main);
 			if (ran.code !== 0) steps.push(failure(`couldn't switch to ${main}`, ran, "git"));
@@ -231,14 +302,31 @@ async function tidyCheckout(
 	if (current === branch) return steps;
 	const tip = await git("rev-parse", "--verify", "--quiet", `refs/heads/${branch}`);
 	if (tip.code !== 0) return steps;
+	const onBranch = (await listWorktrees(git)).filter((worktree) => worktree.branch === branch);
 	if (!isCommit(head) || tip.stdout.trim() !== head) {
-		steps.push(done(`kept the local ${branch}: its tip isn't the commit that merged`));
+		const why = "its tip isn't the commit that merged";
+		const worktree = onBranch.find(({ isMain }) => !isMain);
+		steps.push(
+			done(
+				worktree === undefined
+					? `kept the local ${branch}: ${why}`
+					: `kept the worktree ${worktree.path} and its branch ${branch}: ${why}`,
+			),
+		);
 		return steps;
+	}
+	for (const worktree of onBranch) {
+		const kept = await removeWorktree(worktree, branch, git);
+		steps.push(kept ?? done(`removed the worktree ${worktree.path}`));
+		if (kept !== undefined) return steps;
 	}
 	// `-D`: a squash leaves the branch unmerged as git sees it.
 	const ran = await git("branch", "-D", "--", branch);
-	steps.push(
-		ran.code === 0 ? done(`deleted the local ${branch}`) : failure(`couldn't delete the local ${branch}`, ran, "git"),
-	);
+	// A worktree in the middle of a rebase or a bisect is listed as on no branch, and git keeps the branch for it.
+	const user = /used by worktree at '(.+)'/.exec(ran.stderr)?.[1];
+	if (ran.code === 0) steps.push(done(`deleted the local ${branch}`));
+	else if (user !== undefined)
+		steps.push(done(`kept the local ${branch}: a rebase or bisect of it isn't finished in ${user}`));
+	else steps.push(failure(`couldn't delete the local ${branch}`, ran, "git"));
 	return steps;
 }

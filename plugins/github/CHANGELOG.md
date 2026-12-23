@@ -1,3 +1,10 @@
+## [0.4.1]
+
+### Fixed
+
+- After a merge, a worktree on the merged branch is removed when it holds nothing uncommitted or untracked, and the local
+  branch is deleted. Any other worktree stays, and the outcome names its folder and says why, instead of git's error.
+
 ## [0.4.0]
 
 ### Added

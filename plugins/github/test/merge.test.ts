@@ -2,7 +2,7 @@
 import "./own-repositories.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -14,6 +14,8 @@ import type { Run } from "../run.ts";
 let outer: string;
 let root: string;
 let clone: string;
+/** Where the session works: `clone` unless a test says otherwise. */
+let folder: string;
 let head: string;
 let asked: string[][];
 let state: string;
@@ -29,10 +31,10 @@ const git = (cwd: string, ...args: string[]) =>
 		stdio: "pipe",
 	}).trim();
 
-/** gh answers from `repo` and `pull`, its merge done in the "site" clone; git is the real one, in `clone`. */
+/** gh answers from `repo` and `pull`, its merge done in the "site" clone; git is the real one, in `folder`. */
 const run: Run = async (program, args) => {
 	if (program === "git") {
-		const ran = spawnSync("git", args, { cwd: clone, encoding: "utf8" });
+		const ran = spawnSync("git", args, { cwd: folder, encoding: "utf8" });
 		return { code: ran.status ?? -1, stdout: ran.stdout, stderr: ran.stderr };
 	}
 	asked.push([...args]);
@@ -88,6 +90,7 @@ beforeEach(() => {
 	root = join(outer, "root");
 	mkdirSync(root);
 	clone = join(root, "clone");
+	folder = clone;
 	git(root, "init", "--bare", "-b", "main", "origin.git");
 	git(root, "clone", "origin.git", "clone");
 	git(clone, "commit", "--allow-empty", "-m", "First");
@@ -112,8 +115,18 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(outer, { recursive: true, force: true }));
 
-const merge = (after: "delete" | "keep" = "delete", at = head) =>
-	mergePull({ forge: FORGES.github, number: 1, head: at, after }, run, context);
+const merge = (after: "delete" | "keep" = "delete", at = head, from = clone) => {
+	folder = from;
+	return mergePull({ forge: FORGES.github, number: 1, head: at, after }, run, context);
+};
+
+/** `fix` is open in a worktree of its own, `work`, as an agent leaves it, and `clone` is back on `main`. */
+function inWorktree(): string {
+	const work = join(root, "wörk trees", "fix it");
+	git(clone, "switch", "main");
+	git(clone, "worktree", "add", work, "fix");
+	return work;
+}
 const branches = () => git(clone, "branch", "--format=%(refname:short)").split("\n").sort();
 
 it("merges the commit the person saw, deletes its branch and ends on an up-to-date default branch", async () => {
@@ -152,6 +165,106 @@ it("keeps a local branch with commits that didn't merge", async () => {
 	const { steps } = await merge();
 	assert.ok(steps.includes("kept the local fix: its tip isn't the commit that merged"));
 	assert.ok(branches().includes("fix"));
+});
+
+it("removes a worktree with nothing to lose, then its branch", async () => {
+	const work = inWorktree();
+	assert.deepEqual(await merge(), {
+		state: "merged",
+		steps: ["deleted the branch fix", "pulled main", `removed the worktree ${work}`, "deleted the local fix"],
+		failed: false,
+	});
+	assert.equal(existsSync(work), false);
+	assert.deepEqual(branches(), ["main"]);
+	assert.equal(git(clone, "worktree", "list", "--porcelain").match(/^worktree /gm)?.length, 1);
+});
+
+it("removes a worktree that holds nothing more than files git ignores", async () => {
+	const work = inWorktree();
+	writeFileSync(join(clone, ".git", "info", "exclude"), ".env\n");
+	writeFileSync(join(work, ".env"), "A=1\n");
+	assert.ok((await merge()).steps.includes(`removed the worktree ${work}`));
+	assert.equal(existsSync(work), false);
+});
+
+for (const [what, change, why] of [
+	["uncommitted", (work) => writeFileSync(join(work, "a.txt"), "mine\n"), "it has uncommitted or untracked files"],
+	["untracked", (work) => writeFileSync(join(work, "b.txt"), "mine\n"), "it has uncommitted or untracked files"],
+	[
+		"untracked, and hidden by git's settings,",
+		(work) => {
+			git(clone, "config", "status.showUntrackedFiles", "no");
+			writeFileSync(join(work, "b.txt"), "mine\n");
+		},
+		"it has uncommitted or untracked files",
+	],
+	["locked", (work) => git(clone, "worktree", "lock", "--reason", "on a stick", work), "it's locked"],
+	["unmerged", (work) => git(work, "commit", "--allow-empty", "-m", "More"), "its tip isn't the commit that merged"],
+] as readonly [string, (work: string) => unknown, string][])
+	it(`keeps a worktree with ${what} work as it is, naming its folder and why`, async () => {
+		const work = inWorktree();
+		change(work);
+		const before = [git(work, "rev-parse", "fix"), git(work, "status", "--porcelain", "-uall"), readdirSync(work)];
+		assert.deepEqual(await merge(), {
+			state: "merged",
+			steps: ["deleted the branch fix", "pulled main", `kept the worktree ${work} and its branch fix: ${why}`],
+			failed: false,
+		});
+		assert.deepEqual(
+			[git(work, "rev-parse", "fix"), git(work, "status", "--porcelain", "-uall"), readdirSync(work)],
+			before,
+		);
+	});
+
+it("keeps the branch of a worktree whose folder is missing, which may be only moved or not mounted", async () => {
+	const work = inWorktree();
+	rmSync(work, { recursive: true });
+	const { steps, failed } = await merge();
+	assert.equal(
+		steps.at(-1),
+		`kept the worktree ${work} and its branch fix: its folder is missing ("git worktree prune" forgets it)`,
+	);
+	assert.equal(failed, false);
+	assert.deepEqual(branches(), ["fix", "main"]);
+});
+
+it("says which worktree still rebases or bisects the branch", async () => {
+	const work = inWorktree();
+	git(work, "bisect", "start");
+	git(work, "switch", "--detach");
+	const { steps, failed } = await merge();
+	assert.equal(steps.at(-1), `kept the local fix: a rebase or bisect of it isn't finished in ${work}`);
+	assert.equal(failed, false);
+	assert.deepEqual(branches(), ["fix", "main"]);
+	assert.ok(existsSync(work));
+});
+
+it("removes no worktree when the branch is to be kept", async () => {
+	const work = inWorktree();
+	assert.deepEqual(await merge("keep"), { state: "merged", steps: [], failed: false });
+	assert.ok(existsSync(work));
+	assert.ok(branches().includes("fix"));
+});
+
+it("never removes the main checkout", async () => {
+	// `clone`, the main checkout, is on `fix`; the session works in a worktree on another branch.
+	const other = join(root, "other");
+	git(clone, "worktree", "add", "-b", "other", other);
+	assert.deepEqual((await merge("delete", head, other)).steps, [
+		"deleted the branch fix",
+		`kept the local fix: the main checkout ${clone} is on it`,
+	]);
+	assert.equal(git(clone, "branch", "--show-current"), "fix");
+});
+
+it("stays in the merged branch's own worktree while the default branch is open elsewhere", async () => {
+	const work = inWorktree();
+	assert.deepEqual(await merge("delete", head, work), {
+		state: "merged",
+		steps: ["deleted the branch fix", `stayed on fix in ${work}: main is open in ${clone}`],
+		failed: false,
+	});
+	assert.equal(git(work, "branch", "--show-current"), "fix");
 });
 
 it("does nothing after a merge that keeps the branch, or one still waiting", async () => {

@@ -69,7 +69,8 @@ export const messages = githubPlugin.messages({
 		useSameModel: "Use this session's model",
 		settingsMerge: "Merging",
 		deleteBranch: "Delete the branch after a merge",
-		deleteBranchHint: "Also switches this checkout back to the default branch, pulls it and deletes the local copy.",
+		deleteBranchHint:
+			"Also switches this checkout back to the default branch, pulls it and deletes the local copy, with its worktree if nothing in that is uncommitted.",
 		settingsButtons: "Buttons",
 		buttonLabel: (name: string) => `${name} button`,
 		buttonPrompt: (placeholder: string) => `What the session is asked. ${placeholder} is filled in.`,
