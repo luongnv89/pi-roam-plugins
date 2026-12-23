@@ -29,9 +29,14 @@ export function placeholderOf(action: Action): "{number}" | "{numbers}" {
 	return action === "autopilot" ? "{numbers}" : "{number}";
 }
 
-/** Whether `template` says which item to work on. */
+/** Why `template` can't be used: it doesn't say which item to work on, or else is longer than PROMPT_MAX. */
+export function promptFault(action: Action, template: string): "placeholder" | "length" | undefined {
+	if (!template.includes(placeholderOf(action))) return "placeholder";
+	return template.length > PROMPT_MAX ? "length" : undefined;
+}
+
 export function promptFits(action: Action, template: string): boolean {
-	return template.trim() !== "" && template.length <= PROMPT_MAX && template.includes(placeholderOf(action));
+	return promptFault(action, template) === undefined;
 }
 
 /** `template` with `numbers` filled in. */

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { checksOf, clean, colorsOf, FORGES, forgesFor, hostOfRemotes, plain } from "../forge.ts";
-import { promptFits, promptOf, sessionName } from "../prompts.ts";
+import { promptFault, promptFits, promptOf, sessionName } from "../prompts.ts";
 
 const HEAD = "a".repeat(40);
 
@@ -124,4 +124,20 @@ it("fills numbers alone into a prompt, and refuses one that names none", () => {
 	assert.equal(promptFits("autopilot", "Fix {number}"), false);
 	assert.equal(sessionName("Auto-pilot", [1, 2, 3, 4]), "Auto-pilot #1 +3");
 	assert.equal(sessionName("Resolve", [12]), "Resolve #12");
+});
+
+it("says what is wrong with a prompt: no placeholder, or else too long", () => {
+	for (const [action, placeholder] of [
+		["resolve", "{number}"],
+		["review", "{number}"],
+		["autopilot", "{numbers}"],
+	] as const) {
+		const longest = placeholder.padEnd(2_000, "é");
+		assert.equal(promptFault(action, longest), undefined);
+		assert.equal(promptFits(action, longest), true);
+		assert.equal(promptFault(action, `${longest}é`), "length");
+		assert.equal(promptFits(action, `${longest}é`), false);
+		assert.equal(promptFault(action, ""), "placeholder");
+		assert.equal(promptFault(action, "é".repeat(2_001)), "placeholder");
+	}
 });

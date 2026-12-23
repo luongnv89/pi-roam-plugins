@@ -57,6 +57,7 @@ A skipped test makes its rows UNVERIFIED.
 | F48 | Dismiss the outcome | `[data-github-dismiss]` | read the test; look at `github-outcome.png` | the test of F46 (the focus is on the lists' control after it); the picture shows `Started a session.`, its link and ✕ | no | plugins/github/pane.tsx |
 | F49 | Rows to come | the first read under way | read the test; look at `github-waiting.png` | the test of F46; the picture shows three grey placeholder rows | no | plugins/github/pane.tsx |
 | F50 | A merged or closed row goes at once | a merge or a close, the list read again meanwhile | read the test | `✔ takes a merged or closed row away at once, also after a refresh during the act` | no | plugins/github/use-repo.ts |
+| F52 | A prompt that can't be saved says why | `[data-github-settings]`, a button's prompt | read the tests; look at `github-settings-long.png` | the test of F19, and `✔ says what is wrong with a prompt: no placeholder, or else too long`; the picture shows `Use at most 2,000 characters.` in place of the hint under Auto-pilot's prompt, and a greyed Save | no | plugins/github/settings.tsx, plugins/github/prompts.ts |
 
 ## mcc usage
 

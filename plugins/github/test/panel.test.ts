@@ -299,6 +299,9 @@ it("starts a session beside this one, in the repository, with the prompt as the 
 
 const there = (selector: string) => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 const focused = (selector: string) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
+/** Puts `text` in place of all that a field holds, as if selected and typed over. */
+const retype = (selector: string, text: string) =>
+	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); it.focus(); it.select(); return document.execCommand("insertText", false, ${JSON.stringify(text)}); })()`;
 /** Whether nothing around what `selector` finds cuts off its focus ring, 3 pixels wide, at the sides. */
 const ringFits = (selector: string) =>
 	`(() => { const it = document.querySelector(${JSON.stringify(selector)}); const { left, right } = it.getBoundingClientRect(); for (let around = it.parentElement; around !== null; around = around.parentElement) { if (getComputedStyle(around).overflowX === "visible") continue; const start = around.getBoundingClientRect().left + around.clientLeft; if (left - 3 < start || right + 3 > start + around.clientWidth) return false; } return true; })()`;
@@ -349,8 +352,21 @@ it("shows the lists, merges, closes, starts sessions and keeps its settings", { 
 
 	await browser.click('[data-github-settings=""]');
 	await browser.wait(there("[data-github-settings-sheet]"));
-	await browser.type('[data-github-prompt="autopilot"]', "Do {numbers} now.");
-	await browser.wait(there('[data-github-save="autopilot"]'));
+	// A prompt that can't be saved says why: without its placeholder, then with it but too long.
+	const save = `document.querySelector('[data-github-save="autopilot"]')`;
+	const wrong = `(document.querySelector('[data-github-button="autopilot"] [data-error-line]')?.textContent ?? "")`;
+	const say = (prompt: string) => browser.evaluate(retype('[data-github-prompt="autopilot"]', prompt));
+	await say("Do it now.");
+	await browser.wait(`${wrong}.includes("must say {numbers}") && ${save}?.disabled === true`);
+	await say(`Do {numbers} now.${"!".repeat(2_000)}`);
+	await browser.wait(`${wrong}.includes("at most 2,000 characters") && ${save}?.disabled === true`);
+	await browser.evaluate(`${save}.scrollIntoView()`);
+	await picture("settings-long");
+	// Spaces around it are not saved, so they don't count.
+	await say(`Do {numbers} now.${" ".repeat(2_000)}`);
+	await browser.wait(`${wrong} === "" && ${save}?.disabled === false`);
+	await say("Do {numbers} now.");
+	await browser.wait(`${wrong} === "" && ${save}?.disabled === false`);
 	await picture("settings");
 	await browser.click('[data-github-save="autopilot"]');
 	await browser.wait(`!(${there('[data-github-save="autopilot"]')})`);

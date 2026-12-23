@@ -1,3 +1,10 @@
+## [0.3.1]
+
+### Fixed
+
+- A button's prompt that is too long says so and names the limit, 2,000 characters, instead of asking for a placeholder it
+  already has. Spaces around a prompt no longer count, as they are not saved.
+
 ## [0.3.0]
 
 ### Changed

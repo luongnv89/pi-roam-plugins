@@ -25,8 +25,9 @@ import {
 	DEFAULT_LABELS,
 	DEFAULT_PROMPTS,
 	LABEL_MAX,
+	PROMPT_MAX,
 	placeholderOf,
-	promptFits,
+	promptFault,
 } from "./prompts.ts";
 
 export function PaneSettings({ session, onClose }: { readonly session: SessionId; readonly onClose: () => void }) {
@@ -99,8 +100,9 @@ function ButtonWords({
 	const [prompt, setPrompt] = useState(words.prompt);
 	const hint = useId();
 	const placeholder = placeholderOf(action);
-	const fits = prompt.trim() === "" || promptFits(action, prompt);
-	const changed = label.trim() !== words.label || prompt.trim() !== words.prompt;
+	const kept = prompt.trim();
+	const fault = kept === "" ? undefined : promptFault(action, kept);
+	const changed = label.trim() !== words.label || kept !== words.prompt;
 	return (
 		<Stack align="stretch" data-github-button={action} gap="small">
 			<RowList>
@@ -114,7 +116,7 @@ function ButtonWords({
 			</RowList>
 			<TextArea
 				aria-describedby={hint}
-				aria-invalid={!fits}
+				aria-invalid={fault !== undefined}
 				aria-label={DEFAULT_LABELS[action]}
 				data-github-prompt={action}
 				onValueChange={(next: string) => setPrompt(next)}
@@ -123,10 +125,12 @@ function ButtonWords({
 				value={prompt}
 			/>
 			<div id={hint}>
-				{fits ? (
+				{fault === undefined ? (
 					<RowNote>{t("buttonPrompt", placeholder)}</RowNote>
 				) : (
-					<ErrorLine text={t("needsPlaceholder", placeholder)} />
+					<ErrorLine
+						text={fault === "length" ? t("promptTooLong", PROMPT_MAX) : t("needsPlaceholder", placeholder)}
+					/>
 				)}
 			</div>
 			<ErrorLine text={saving.error} />
@@ -134,8 +138,8 @@ function ButtonWords({
 				<Stack align="start">
 					<Button
 						data-github-save={action}
-						disabled={!fits}
-						onClick={() => void saving.run((ctx) => onSave({ label: label.trim(), prompt: prompt.trim() }, ctx))}
+						disabled={fault !== undefined}
+						onClick={() => void saving.run((ctx) => onSave({ label: label.trim(), prompt: kept }, ctx))}
 						pending={saving.pending}
 					>
 						{t("save")}
