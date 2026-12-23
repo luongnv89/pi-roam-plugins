@@ -15,6 +15,7 @@ export const messages = statuslinePlugin.messages({
 		machine: (name: string) => `Machine: ${name}`,
 		project: (name: string) => `Project: ${name}`,
 		folder: (path: string) => `Folder: ${path}`,
+		folderTitle: "Folder",
 		context: (left: string, percent: string) => `Context left: ${left} tokens (${percent}%)`,
 		speed: "Average output speed of this model's recent answers",
 	},

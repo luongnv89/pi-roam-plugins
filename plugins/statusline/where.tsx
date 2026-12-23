@@ -5,12 +5,12 @@ import { fromHome } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
 import { Files } from "@earendil-works/pi-roam/v1/files";
 import type { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { useHeld, useLocate, useMessages, useNames } from "@earendil-works/pi-roam/v1/web";
+import { Popover, useHeld, useLocate, useMessages, useNames } from "@earendil-works/pi-roam/v1/web";
 import { useMachines } from "@earendil-works/pi-roam/v1/web/environments";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { useConversationLocation } from "@earendil-works/pi-roam/v1/web/sessions";
 import type { ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Status } from "./contract.ts";
 import { messages } from "./messages.ts";
 import { usePolled } from "./polled.ts";
@@ -18,6 +18,9 @@ import { ShownPreference } from "./preference.ts";
 import styles from "./where.module.css";
 
 const HOSTNAME_MS = 600_000;
+
+/** How long the line waits for the machine's name before it shows what it has. */
+const NAME_WAIT_MS = 3_000;
 
 /** The name Pi Roam gives the device it runs on: it says nothing to someone with several, or on their phone. */
 const UNNAMED = "This device";
@@ -37,41 +40,106 @@ function Place({ session, conversation }: { readonly session: SessionId; readonl
 	const { t } = useMessages(messages);
 	const location = useConversationLocation(session, conversation);
 	const chosen = location.kind === "ready" ? location.chosen : null;
-	const machine = useMachineName(session, chosen?.machine);
+	const machine = useMachineName(session, location);
 	const project = useProjectName(session);
 	const folder = useFolder(session, chosen?.machine, chosen?.folder);
+	// An empty line of the same height: a name replaced or added would move the rest of the centred line.
+	if (machine === null)
+		return (
+			<div aria-hidden className={styles.where} data-statusline-where-pending="">
+				{"\u00a0"}
+			</div>
+		);
 	if (machine === undefined && project === undefined && folder === undefined) return null;
 	return (
 		<section aria-label={t("where")} className={styles.where} data-statusline-where="">
-			{machine === undefined ? null : <Part name="machine" text={machine} title={t("machine", machine)} />}
-			{project === undefined ? null : <Part name="project" text={project} title={t("project", project)} />}
-			{folder === undefined ? null : <Part name="folder" text={folder} title={t("folder", chosen!.folder)} />}
+			{machine === undefined ? null : <Label name="machine" text={machine} title={t("machine", machine)} />}
+			{project === undefined ? null : <Label name="project" text={project} title={t("project", project)} />}
+			{folder === undefined ? null : <Folder path={chosen!.folder} text={folder} />}
 		</section>
 	);
 }
 
-type PartProps = { readonly name: "machine" | "project" | "folder"; readonly text: string; readonly title: string };
+type LabelProps = { readonly name: "machine" | "project"; readonly text: string; readonly title: string };
 
 /** One name, maybe cut: assistive technology reads `title` in its place (an image's label stands for all it holds). */
-function Part({ name, text, title }: PartProps) {
+function Label({ name, text, title }: LabelProps) {
 	return (
 		<span aria-label={title} className={styles.part} data-statusline-where-part={name} role="img" title={title}>
-			<span className={styles.text}>
-				<bdi>{text}</bdi>
-			</span>
+			<Text>{text}</Text>
 		</span>
 	);
 }
 
-/** The machine by the name people gave it, the device Pi runs on by its host name while it has none. */
-function useMachineName(session: SessionId, machine: MachineId | undefined): string | undefined {
+/** The folder, the part most often cut: a press shows the whole path, where a touch screen has no tooltip. */
+function Folder({ path, text }: { readonly path: string; readonly text: string }) {
+	const { t } = useMessages(messages);
+	const title = t("folder", path);
+	return (
+		<span className={styles.part} data-statusline-where-part="folder">
+			<Popover.Root>
+				<Popover.Trigger aria-label={title} className={styles.press} title={title}>
+					<Text>{text}</Text>
+				</Popover.Trigger>
+				<Popover.Portal>
+					<Popover.Positioner side="top" sideOffset={4}>
+						<Popover.Popup data-statusline-where-path="">
+							<Popover.Title>{t("folderTitle")}</Popover.Title>
+							<Popover.Description className={styles.path}>
+								<bdi>{path}</bdi>
+							</Popover.Description>
+						</Popover.Popup>
+					</Popover.Positioner>
+				</Popover.Portal>
+			</Popover.Root>
+		</span>
+	);
+}
+
+function Text({ children }: { readonly children: ReactNode }) {
+	return (
+		<span className={styles.text}>
+			<bdi>{children}</bdi>
+		</span>
+	);
+}
+
+/**
+ * The machine by the name people gave it, the device Pi runs on by its host name while it has none. `null` while that
+ * is still to come, for `NAME_WAIT_MS` at most; "This device" only where the host name is refused, failed or late.
+ */
+function useMachineName(
+	session: SessionId,
+	location: ReturnType<typeof useConversationLocation>,
+): string | null | undefined {
+	const machine = location.kind === "ready" ? location.chosen?.machine : undefined;
 	const machines = useMachines(session);
 	const name = machines.kind === "ready" ? machines.rows.find((row) => row.machine === machine)?.name : undefined;
 	const hold = useHeld(Status, { session }, NOTHING);
 	const status = hold.kind === "ready" ? hold.held.plain : undefined;
 	const asked = status !== undefined && name === UNNAMED ? machine : undefined;
-	const hostname = usePolled(asked, HOSTNAME_MS, (ctx) => status!.hostname({ machine: machine! }, ctx));
-	return hostname || name;
+	const hostname = usePolled(asked, HOSTNAME_MS, (ctx) => status!.hostname({ machine: machine! }, ctx), null);
+	const answering = hold.kind === "loading" || hold.kind === "ready";
+	const pending =
+		location.kind === "loading" ||
+		(machine !== undefined && machines.kind === "loading") ||
+		(name === UNNAMED && hostname === undefined && answering);
+	const late = useLasting(pending, NAME_WAIT_MS);
+	return pending && !late ? null : hostname || name;
+}
+
+/** Whether `on` has held for `ms` without a break. */
+function useLasting(on: boolean, ms: number): boolean {
+	const [lasting, setLasting] = useState(false);
+	useEffect(() => {
+		if (!on) return;
+		const timer = setTimeout(() => setLasting(true), ms);
+		return () => {
+			clearTimeout(timer);
+			setLasting(false);
+		};
+	}, [on, ms]);
+	return lasting;
 }
 
 /** The place the session is in: its project, or Global. */

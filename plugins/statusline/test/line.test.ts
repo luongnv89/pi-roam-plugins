@@ -2,7 +2,7 @@
 // asked for: PI_ROAM_BROWSER_TESTS=1 with CHROMIUM_BIN) the line drawn in the coding app, wide, narrow and turned off.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import os, { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -201,6 +201,119 @@ it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 	await browser.screenshot(join(process.env.SHOTS ?? root, "phone.png"));
 });
 
+/**
+ * What a page runs before its own scripts: every machine name the line shows is kept, in order, in `machineNames` ("" for
+ * the line without one). With `localStorage.asks` the page's calls about a machine (its host name, its load) don't go
+ * out: "held" until `releaseAsks()`, the line's own wait never ending meanwhile, however slow the test's machine; "lost"
+ * for good. They are told by the link's frames: a call's first byte, its kind, is 3, and the machine is in its arguments.
+ */
+const WATCH = `(() => {
+	const names = (window.machineNames = []);
+	new MutationObserver(() => {
+		const line = document.querySelector("[data-statusline-where]");
+		if (line === null) return;
+		const name = line.querySelector('[data-statusline-where-part="machine"]')?.textContent ?? "";
+		if (name !== names.at(-1)) names.push(name);
+	}).observe(document, { subtree: true, childList: true, characterData: true });
+	const asks = localStorage.getItem("asks");
+	if (asks === null) return;
+	let held = [];
+	const send = WebSocket.prototype.send;
+	WebSocket.prototype.send = function (data) {
+		const bytes = ArrayBuffer.isView(data) ? data : new Uint8Array(data);
+		const ask = (bytes[0] & 31) === 3 && new TextDecoder().decode(bytes).includes('"machine"');
+		if (ask && held !== undefined) held.push(() => send.call(this, data));
+		else send.call(this, data);
+	};
+	window.releaseAsks = () => {
+		const go = held;
+		held = undefined;
+		for (const each of go) each();
+	};
+	const timer = window.setTimeout;
+	if (asks === "held") window.setTimeout = (run, ms, ...rest) => timer(run, ms === 3000 ? 1e9 : ms, ...rest);
+})()`;
+
+const HOSTNAME = hostName(hostname());
+const machineNames = () => page!.browser.evaluate<string[]>("window.machineNames");
+const machineNamed = (name: string) =>
+	page!.browser.wait(
+		`document.querySelector('[data-statusline-where-part="machine"]')?.textContent === ${JSON.stringify(name)}`,
+	);
+
+it("shows the host name first, the device's own name only without one", { skip: BROWSER_SKIP }, async (test) => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
+	const { browser, server } = page;
+	const { path } = await startSession(server, page.as);
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: WATCH });
+	// While the answer is out: an empty line, as tall as the one to come.
+	await browser.evaluate(`localStorage.setItem("asks", "held")`);
+	await page.open(path);
+	await browser.wait(`document.querySelector("[data-composer-figures]")?.textContent.includes("$")`);
+	assert.deepEqual(await machineNames(), []);
+	await browser.wait(`document.querySelector("[data-statusline-where-pending]")`);
+	const { height } = await browser.box("[data-statusline-where-pending]");
+	await browser.evaluate("window.releaseAsks()");
+	await machineNamed(HOSTNAME);
+	assert.deepEqual(await machineNames(), [HOSTNAME]);
+	assert.equal((await browser.box("[data-statusline-where]")).height, height);
+	// An answer that never comes: the line waits for it, but not for good.
+	await browser.evaluate(`localStorage.setItem("asks", "lost")`);
+	await page.open(path);
+	await machineNamed("This device");
+	// An ask that fails (the server runs in this process): said at once, the wait never ending here.
+	await browser.evaluate(`localStorage.setItem("asks", "held")`);
+	await page.open(path);
+	await browser.wait(`document.querySelector("[data-statusline-where-pending]")`);
+	const failing = test.mock.method(os, "hostname", () => {
+		throw new Error("no host name");
+	});
+	await browser.evaluate("window.releaseAsks()");
+	await machineNamed("This device");
+	assert.ok(failing.mock.callCount() > 0);
+});
+
+it("shows the whole path of a cut folder at a tap or a key", { skip: BROWSER_SKIP }, async () => {
+	page = await openPage({ plugins, as: machineOwner, viewport: { width: 390, height: 844, phone: true } }, context);
+	const { browser, server } = page;
+	folder = ids.folder(join(root, "a-folder-with-a-long-name", "and-another-one-inside-it", "my-project"));
+	mkdirSync(folder, { recursive: true });
+	const { path } = await startSession(server, page.as);
+	await page.open(path);
+	const press = "[data-statusline-where-part=folder] button";
+	await browser.wait(
+		`(() => { const text = document.querySelector("${press} > *"); return text !== null && text.scrollWidth > text.clientWidth; })()`,
+	);
+	// The target is taller than the text, and no other control's.
+	const { x, y, width, height } = await browser.box(press);
+	const hits = (at: number) =>
+		browser.evaluate(`document.elementFromPoint(${x + width / 2}, ${at})?.closest("button")?.matches("${press}")`);
+	assert.deepEqual([await hits(y - 3), await hits(y + height + 3)], [true, true]);
+	const touchPoints = [{ x: x + width / 2, y: y + height / 2 }];
+	await browser.call("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+	await browser.call("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+	const shown = "[data-statusline-where-path]";
+	await browser.settled(shown);
+	assert.equal(await browser.text(`${shown} bdi`), folder);
+	// All of it, inside the screen.
+	assert.equal(
+		await browser.evaluate(`(() => {
+			const popup = document.querySelector("${shown}");
+			const box = popup.getBoundingClientRect();
+			return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+				popup.scrollWidth <= popup.clientWidth && popup.scrollHeight <= popup.clientHeight;
+		})()`),
+		true,
+	);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "where-path-phone.png"));
+	// Escape closes it and leaves the focus on the folder, where Enter opens it again.
+	await browser.escape();
+	await browser.wait(`document.querySelector("${shown}") === null && document.activeElement?.matches("${press}")`);
+	await browser.enter();
+	await browser.settled(shown);
+	assert.equal(await browser.text(`${shown} bdi`), folder);
+});
+
 it("says the machine, project and folder a session works in", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
 	const { browser, server } = page;
@@ -210,13 +323,20 @@ it("says the machine, project and folder a session works in", { skip: BROWSER_SK
 	await browser.wait(`${part("machine")}?.textContent === ${JSON.stringify(hostName(hostname()))}`);
 	await browser.wait(`${part("project")}?.textContent === "Work"`);
 	await browser.wait(`${part("folder")}?.textContent.endsWith("my-project")`);
-	assert.equal(await browser.evaluate(`${part("folder")}.title`), `Folder: ${folder}`);
-	// Assistive technology reads each part once, by what it is and its uncut value.
+	const press = `${part("folder")}.querySelector("button")`;
+	assert.equal(await browser.evaluate(`${press}.title`), `Folder: ${folder}`);
+	// Assistive technology reads each part once, by what it is and its uncut value; the folder is a button.
 	const spoken = (name: string) => browser.evaluate(`${part(name)}.matches("[role=img]") && ${part(name)}.ariaLabel`);
 	assert.equal(await spoken("machine"), `Machine: ${hostName(hostname())}`);
 	assert.equal(await spoken("project"), "Project: Work");
-	assert.equal(await spoken("folder"), `Folder: ${folder}`);
+	assert.equal(await browser.evaluate(`${press}.ariaLabel`), `Folder: ${folder}`);
 	await browser.screenshot(join(process.env.SHOTS ?? root, "where-wide.png"));
+	await browser.click("[data-statusline-where-part=folder] button");
+	await browser.settled("[data-statusline-where-path]");
+	assert.equal(await browser.text("[data-statusline-where-path] bdi"), folder);
+	await browser.screenshot(join(process.env.SHOTS ?? root, "where-path-wide.png"));
+	await browser.escape();
+	await browser.wait(`document.querySelector("[data-statusline-where-path]") === null`);
 	await browser.size({ width: 390, height: 844, phone: true });
 	// A path too long for a phone is cut in its own box, the project whole, the line inside the screen.
 	await browser.wait(`(() => {
