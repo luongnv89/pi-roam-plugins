@@ -228,12 +228,98 @@ it("keeps the branch of a worktree whose folder is missing, which may be only mo
 	assert.deepEqual(branches(), ["fix", "main"]);
 });
 
+for (const session of ["the main checkout", "that one"])
+	it(`keeps a worktree with another one inside it, the session in ${session}`, async () => {
+		const work = inWorktree();
+		writeFileSync(join(clone, ".git", "info", "exclude"), ".worktrees/\n");
+		const nested = join(work, ".worktrees", "other");
+		git(clone, "worktree", "add", "-b", "other", nested);
+		writeFileSync(join(nested, "b.txt"), "mine\n");
+		const { steps, failed } = await merge("delete", head, session === "that one" ? nested : clone);
+		assert.equal(steps.at(-1), `kept the worktree ${work} and its branch fix: the worktree ${nested} is inside it`);
+		assert.equal(failed, false);
+		assert.ok(existsSync(join(nested, "b.txt")));
+		assert.ok(branches().includes("fix"));
+	});
+
+it("keeps a worktree with submodules, which git removes only by force", async () => {
+	git(clone, "-c", "protocol.file.allow=always", "submodule", "add", join(root, "origin.git"), "sub");
+	git(clone, "commit", "-m", "Add a submodule");
+	git(clone, "push", "origin", "fix");
+	git(join(root, "site"), "fetch");
+	head = git(clone, "rev-parse", "HEAD");
+	const work = inWorktree();
+	git(work, "-c", "protocol.file.allow=always", "submodule", "update", "--init");
+	const { steps, failed } = await merge();
+	assert.equal(
+		steps.at(-1),
+		`kept the worktree ${work} and its branch fix: it has submodules, and git removes such a worktree only by force`,
+	);
+	assert.equal(failed, false);
+	assert.ok(existsSync(join(work, "a.txt")));
+});
+
+/** A merge where `meanwhile` answers in git's place, or does something and lets git answer. */
+const mergeWhile = (meanwhile: (args: readonly string[]) => Awaited<ReturnType<Run>> | undefined) =>
+	mergePull(
+		{ forge: FORGES.github, number: 1, head, after: "delete" },
+		async (program, args, ctx) => {
+			folder = clone;
+			return (program === "git" ? meanwhile(args) : undefined) ?? run(program, args, ctx);
+		},
+		context,
+	);
+
+it("keeps a commit made in the worktree while it is looked at", async () => {
+	const work = inWorktree();
+	let made = "";
+	const { steps } = await mergeWhile((args) => {
+		if (!args.includes("status") || !args.includes(work)) return undefined;
+		git(work, "commit", "--allow-empty", "-m", "More");
+		made = git(work, "rev-parse", "HEAD");
+		return undefined;
+	});
+	assert.equal(steps.at(-1), "kept the local fix: its tip isn't the commit that merged");
+	assert.notEqual(made, "");
+	assert.equal(git(clone, "rev-parse", "fix"), made);
+});
+
+for (const [what, fails, said, failed] of [
+	[
+		"the worktrees can't be listed",
+		(args) => args[1] === "list",
+		(work) => `kept the local fix: ${work} still uses it, perhaps in an unfinished rebase or bisect`,
+		false,
+	],
+	[
+		"its changes can't be read",
+		(args) => args[2] === "status",
+		(work) => `kept the worktree ${work} and its branch fix, its changes can't be read: fatal: no`,
+		true,
+	],
+	[
+		"git won't remove it",
+		(args) => args[1] === "remove",
+		(work) => `couldn't remove the worktree ${work}, so its branch fix stays: fatal: no`,
+		true,
+	],
+] as readonly [string, (args: readonly string[]) => boolean, (work: string) => string, boolean][])
+	it(`keeps the worktree and its branch when ${what}`, async () => {
+		const work = inWorktree();
+		const merged = await mergeWhile((args) =>
+			fails(args) ? { code: 128, stdout: "", stderr: "fatal: no" } : undefined,
+		);
+		assert.deepEqual([merged.steps.at(-1), merged.failed], [said(work), failed]);
+		assert.ok(existsSync(work));
+		assert.ok(branches().includes("fix"));
+	});
+
 it("says which worktree still rebases or bisects the branch", async () => {
 	const work = inWorktree();
 	git(work, "bisect", "start");
 	git(work, "switch", "--detach");
 	const { steps, failed } = await merge();
-	assert.equal(steps.at(-1), `kept the local fix: a rebase or bisect of it isn't finished in ${work}`);
+	assert.equal(steps.at(-1), `kept the local fix: ${work} still uses it, perhaps in an unfinished rebase or bisect`);
 	assert.equal(failed, false);
 	assert.deepEqual(branches(), ["fix", "main"]);
 	assert.ok(existsSync(work));

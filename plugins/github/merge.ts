@@ -233,18 +233,24 @@ async function listWorktrees(git: Git): Promise<readonly Worktree[]> {
 async function removeWorktree(
 	{ path, isMain, locked, missing }: Worktree,
 	branch: string,
+	worktrees: readonly Worktree[],
 	git: Git,
 ): Promise<Step | undefined> {
 	if (isMain) return done(`kept the local ${branch}: the main checkout ${path} is on it`);
 	const kept = `kept the worktree ${path} and its branch ${branch}`;
 	if (locked) return done(`${kept}: it's locked`);
 	if (missing) return done(`${kept}: its folder is missing ("git worktree prune" forgets it)`);
+	// git would delete it too, whatever it holds, also when it is locked or the one the session works in.
+	const inside = worktrees.find((worktree) => worktree.path.startsWith(`${path}/`));
+	if (inside !== undefined) return done(`${kept}: the worktree ${inside.path} is inside it`);
 	// Said in full: git's settings may hide untracked files, also from its own look before it removes a worktree.
 	const look = ["status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"];
 	const status = await git("-C", path, ...look);
 	if (status.code !== 0) return failure(`${kept}, its changes can't be read`, status, "git");
 	if (status.stdout.trim() !== "") return done(`${kept}: it has uncommitted or untracked files`);
 	const ran = await git("worktree", "remove", path);
+	if (ran.code !== 0 && ran.stderr.includes("containing submodules"))
+		return done(`${kept}: it has submodules, and git removes such a worktree only by force`);
 	return ran.code === 0
 		? undefined
 		: failure(`couldn't remove the worktree ${path}, so its branch ${branch} stays`, ran, "git");
@@ -300,11 +306,13 @@ async function tidyCheckout(
 		if (ran.code !== 0) steps.push(failure("couldn't fetch", ran, "git"));
 	}
 	if (current === branch) return steps;
-	const tip = await git("rev-parse", "--verify", "--quiet", `refs/heads/${branch}`);
+	const readTip = () => git("rev-parse", "--verify", "--quiet", `refs/heads/${branch}`);
+	const why = "its tip isn't the commit that merged";
+	const tip = await readTip();
 	if (tip.code !== 0) return steps;
-	const onBranch = (await listWorktrees(git)).filter((worktree) => worktree.branch === branch);
+	const worktrees = await listWorktrees(git);
+	const onBranch = worktrees.filter((worktree) => worktree.branch === branch);
 	if (!isCommit(head) || tip.stdout.trim() !== head) {
-		const why = "its tip isn't the commit that merged";
 		const worktree = onBranch.find(({ isMain }) => !isMain);
 		steps.push(
 			done(
@@ -316,9 +324,14 @@ async function tidyCheckout(
 		return steps;
 	}
 	for (const worktree of onBranch) {
-		const kept = await removeWorktree(worktree, branch, git);
+		const kept = await removeWorktree(worktree, branch, worktrees, git);
 		steps.push(kept ?? done(`removed the worktree ${worktree.path}`));
 		if (kept !== undefined) return steps;
+	}
+	// Once more: an agent may have committed in the worktree while it was looked at.
+	if (onBranch.length > 0 && (await readTip()).stdout.trim() !== head) {
+		steps.push(done(`kept the local ${branch}: ${why}`));
+		return steps;
 	}
 	// `-D`: a squash leaves the branch unmerged as git sees it.
 	const ran = await git("branch", "-D", "--", branch);
@@ -326,7 +339,7 @@ async function tidyCheckout(
 	const user = /used by worktree at '(.+)'/.exec(ran.stderr)?.[1];
 	if (ran.code === 0) steps.push(done(`deleted the local ${branch}`));
 	else if (user !== undefined)
-		steps.push(done(`kept the local ${branch}: a rebase or bisect of it isn't finished in ${user}`));
+		steps.push(done(`kept the local ${branch}: ${user} still uses it, perhaps in an unfinished rebase or bisect`));
 	else steps.push(failure(`couldn't delete the local ${branch}`, ran, "git"));
 	return steps;
 }

@@ -70,7 +70,7 @@ export const messages = githubPlugin.messages({
 		settingsMerge: "Merging",
 		deleteBranch: "Delete the branch after a merge",
 		deleteBranchHint:
-			"Also switches this checkout back to the default branch, pulls it and deletes the local copy, with its worktree if nothing in that is uncommitted.",
+			"Also switches this checkout back to the default branch, pulls it and deletes the local copy. A worktree on it goes too, with the files git ignores, if nothing in it is uncommitted.",
 		settingsButtons: "Buttons",
 		buttonLabel: (name: string) => `${name} button`,
 		buttonPrompt: (placeholder: string) => `What the session is asked. ${placeholder} is filled in.`,
