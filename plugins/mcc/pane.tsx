@@ -61,6 +61,7 @@ function Panel({
 					{looked === "" ? null : <span className={styles.quiet}>{t("updated", looked)}</span>}
 					<Button
 						aria-label={t(refreshing ? "refreshing" : "refresh")}
+						className={styles.button}
 						data-mcc-refresh=""
 						density="compact"
 						hierarchy="secondary"
@@ -73,6 +74,7 @@ function Panel({
 					</Button>
 					<Button
 						aria-pressed={details}
+						className={styles.button}
 						data-mcc-details=""
 						density="compact"
 						hierarchy="tertiary"

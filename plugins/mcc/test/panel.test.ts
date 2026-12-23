@@ -177,6 +177,20 @@ const there = (selector: string) => `document.querySelector(${JSON.stringify(sel
 const says = (selector: string, text: string) =>
 	`document.querySelector(${JSON.stringify(selector)})?.textContent.includes(${JSON.stringify(text)})`;
 
+/** The type of every text shown in what `selector` finds, each once: its size and family. Code keeps its own. */
+const typeOf = (selector: string) =>
+	`(() => {
+		const types = new Set();
+		for (const root of document.querySelectorAll(${JSON.stringify(selector)}))
+			for (const it of [root, ...root.querySelectorAll("*")]) {
+				const words = [...it.childNodes].some((node) => node.nodeType === 3 && node.data.trim() !== "");
+				if (!words || it.closest("code") || it.getBoundingClientRect().width < 2) continue;
+				const { fontSize, fontFamily } = getComputedStyle(it);
+				types.add([fontSize, fontFamily].join(" "));
+			}
+		return [...types];
+	})()`;
+
 it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage(
 		{ plugins: [ROOT], as: machineOwner, viewport: { width: 1360, height: 900, phone: false } },
@@ -234,6 +248,11 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	assert.equal(await browser.evaluate(says(pane("default"), "old)")), false);
 	await browser.wait(says(pane("api"), "est. $4.60 of $50.00 9%"));
 	await browser.wait(there("[data-composer-field]"));
+	// All of it in the type of the sessions above it in the sidebar, and of the tabs above the panel.
+	const session = await browser.evaluate<string[]>(typeOf('[data-coding-rail] a[aria-current="page"]'));
+	assert.equal(session.length, 1);
+	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc-sidebar]")), session);
+	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc], [data-pane-tab]")), session);
 	await picture("panel");
 
 	await browser.click("[data-mcc-details]");
@@ -241,6 +260,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.wait(says('[data-mcc-table="details"] [data-mcc-account="devin"]', "daily "));
 	await browser.wait(says('[data-mcc-load="details"]', "GB"));
 	await browser.wait(says('[data-mcc-table="details"] [data-mcc-account="work"]', "13% (3h old)"));
+	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc]")), session);
 	await picture("details");
 	await browser.click("[data-mcc-details]");
 	await browser.click("[data-mcc] [data-mcc-refresh]");
@@ -250,6 +270,7 @@ it("shows the accounts in the sidebar and in the panel", { skip: BROWSER_SKIP },
 	await browser.click("[data-mcc-fold]");
 	await browser.wait(`!(${there("[data-mcc-sidebar] [data-mcc-account]")})`);
 	await browser.wait(says("[data-mcc-sidebar]", "5h 97%!! · wk 84%!"));
+	assert.deepEqual(await browser.evaluate(typeOf("[data-mcc-sidebar]")), session);
 	await picture("folded");
 	await browser.click("[data-mcc-fold]");
 	await browser.wait(there("[data-mcc-sidebar] [data-mcc-account]"));

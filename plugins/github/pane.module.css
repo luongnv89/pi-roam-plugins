@@ -24,14 +24,14 @@
 	gap: var(--semantic-dimension-space-gap-small);
 }
 
-/* The one line of the pane larger than a row's title. */
 .name,
 .name:is(a) {
 	display: flex;
 	align-items: center;
 	min-inline-size: 0;
 	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-heading-app-6);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
 	text-decoration: none;
 	white-space: nowrap;
 }
@@ -47,7 +47,7 @@
 	flex: 0 1 auto;
 	min-inline-size: 1.5em;
 	color: var(--semantic-color-text-secondary);
-	font-weight: var(--semantic-typography-ui-primary-font-weight);
+	font-weight: var(--semantic-typography-ui-secondary-font-weight);
 }
 
 .repo {
@@ -95,7 +95,7 @@
 	align-self: start;
 	gap: var(--semantic-dimension-space-gap-x-small);
 	margin-block-start: calc(-1 * var(--semantic-dimension-space-gap-x-small));
-	font: var(--semantic-typography-ui-tertiary);
+	font: var(--semantic-typography-ui-secondary);
 	text-decoration: none;
 }
 
@@ -113,10 +113,13 @@
 	gap: var(--semantic-dimension-space-gap-small);
 }
 
+.choice {
+	font: var(--semantic-typography-ui-secondary);
+}
+
 .count {
 	margin-inline-start: var(--semantic-dimension-space-gap-x-small);
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -265,7 +268,8 @@
 	align-self: start;
 	max-inline-size: 100%;
 	color: var(--semantic-color-text-primary);
-	font: var(--semantic-typography-ui-label);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: var(--semantic-font-weight-ui-emphasis);
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
@@ -288,7 +292,8 @@
 	align-items: center;
 	margin-block-start: var(--semantic-dimension-space-gap-x-small);
 	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
 }
 
 .meta > * {
@@ -308,9 +313,6 @@
 .meta > .branch {
 	flex: 0 1 auto;
 	max-inline-size: none;
-	font: var(--semantic-typography-code-secondary);
-	font-size: inherit;
-	line-height: inherit;
 }
 
 /* Chips at the start, buttons always at the end, so each act has one place down the list. */
@@ -378,7 +380,7 @@
 	grid-template-columns: var(--semantic-dimension-size-small) minmax(0, 1fr);
 	column-gap: var(--semantic-dimension-space-gap-small);
 	padding-block: var(--semantic-dimension-space-padding-large);
-	font: var(--semantic-typography-ui-primary);
+	font: var(--semantic-typography-ui-secondary);
 }
 
 .waitingRow + .waitingRow {
@@ -445,7 +447,6 @@
 @container (inline-size < 14rem) {
 	.choice {
 		padding-inline: var(--semantic-dimension-space-padding-x-small);
-		font: var(--semantic-typography-ui-secondary);
 	}
 }
 

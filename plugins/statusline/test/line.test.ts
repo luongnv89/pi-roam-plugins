@@ -137,6 +137,20 @@ it("answers the host name to who may use the machine only", async () => {
 	);
 });
 
+/** The type of every text shown in what `selector` finds, each once: its size, weight and family. Code keeps its own. */
+const typeOf = (selector: string) =>
+	`(() => {
+		const types = new Set();
+		for (const root of document.querySelectorAll(${JSON.stringify(selector)}))
+			for (const it of [root, ...root.querySelectorAll("*")]) {
+				const words = [...it.childNodes].some((node) => node.nodeType === 3 && node.data.trim() !== "");
+				if (!words || it.closest("code") || it.getBoundingClientRect().width < 2) continue;
+				const { fontSize, fontWeight, fontFamily } = getComputedStyle(it);
+				types.add([fontSize, fontWeight, fontFamily].join(" "));
+			}
+		return [...types];
+	})()`;
+
 it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 	page = await openPage({ plugins, as: machineOwner, viewport: { width: 1280, height: 900, phone: false } }, context);
 	const { browser, server } = page;
@@ -152,6 +166,12 @@ it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 	await browser.enter();
 	await browser.wait(`document.body.textContent.includes("Hello.")`);
 	await has("context", "Plan");
+	// One type for the whole row, the model's name and Pi Roam's own figures too, and for the line under it.
+	await browser.wait(`document.querySelector("[data-composer-figures]").textContent.includes("$")`);
+	await browser.wait(`document.querySelector("[data-statusline-where-part=folder]")`);
+	const picker = await browser.evaluate<string[]>(typeOf("[data-composer-footer] [data-providers-name]"));
+	assert.equal(picker.length, 1);
+	assert.deepEqual(await browser.evaluate(typeOf("[data-composer-footer], [data-statusline-where]")), picker);
 	// As long as names and figures get: still one line, the figures between the pickers and Pi Roam's own.
 	await browser.evaluate(`(() => {
 		const row = document.querySelector("[data-composer-footer]");
@@ -174,6 +194,7 @@ it("draws the line in a session", { skip: BROWSER_SKIP }, async () => {
 	await browser.screenshot(join(process.env.SHOTS ?? root, "wide.png"));
 	await browser.size({ width: 390, height: 844, phone: true });
 	await browser.wait(`document.documentElement.scrollWidth <= innerWidth`);
+	assert.deepEqual(await browser.evaluate(typeOf("[data-composer-footer], [data-statusline-where]")), picker);
 	await browser.wait(
 		`document.querySelector("[data-statusline]").getBoundingClientRect().top >= document.querySelector("[data-composer-figures]").getBoundingClientRect().bottom - 4`,
 	);
