@@ -1,3 +1,14 @@
+## [0.5.0]
+
+### Added
+
+- Press the folder under the message box to see its whole path, also on a touch screen, where there is no tooltip.
+
+### Fixed
+
+- The device Pi runs on no longer shows as "This device" for a moment before its host name: the line under the message box
+  waits for the machine and then for its name, 3 seconds each at most, and then doesn't shift.
+
 ## [0.4.0]
 
 ### Changed

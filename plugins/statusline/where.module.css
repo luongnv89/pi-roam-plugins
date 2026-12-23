@@ -50,3 +50,46 @@
 .part[data-statusline-where-part="folder"] .text {
 	direction: rtl;
 }
+
+/* The folder is pressed for its whole path: a plain button that reads as the rest of the line. */
+.press {
+	position: relative;
+	display: flex;
+	min-inline-size: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	cursor: pointer;
+}
+
+/* Pressed above and below the text too, as Pi Roam's own figures are, without making the line taller. */
+.press::after {
+	position: absolute;
+	inset-block: calc(-1 * var(--semantic-dimension-space-control-padding-block-small));
+	inset-inline: 0;
+	content: "";
+}
+
+.press[data-popup-open] {
+	color: var(--semantic-color-text-primary);
+}
+
+@media (hover: hover) {
+	.press:hover {
+		color: var(--semantic-color-text-primary);
+	}
+}
+
+.press:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-ring);
+	outline-offset: 0;
+}
+
+/* A path has no spaces to break at. */
+.path {
+	overflow-wrap: anywhere;
+}
