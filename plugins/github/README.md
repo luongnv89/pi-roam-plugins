@@ -38,6 +38,10 @@ opens the whole list on the site.
 
 After a merge the branch is deleted on the site. A checkout on that branch, or on the default one, with nothing uncommitted
 is then switched to the default branch and pulled, and the local copy of the branch is deleted if all its commits merged.
+A worktree on that branch is removed first, with the files git ignores in it (`node_modules`, a local `.env`). It stays, and
+the branch with it, while it has uncommitted or untracked files, is locked, has submodules or another worktree inside it, or
+holds commits that didn't merge; the outcome then names its folder and says why. The main checkout is never removed, and
+with branch deletion off no worktree is.
 Never touched: a fork's branch, the default branch, uncommitted work, and commits that didn't merge. On GitHub a branch
 another open pull request merges into stays too: deleting it would close that one.
 
