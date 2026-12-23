@@ -1,5 +1,6 @@
 // The plugin's texts people read.
 
+import { formatNumber } from "@earendil-works/pi-roam/v1";
 import { githubPlugin } from "./plugin.ts";
 
 export const messages = githubPlugin.messages({
@@ -69,6 +70,7 @@ export const messages = githubPlugin.messages({
 		buttonLabel: (name: string) => `${name} button`,
 		buttonPrompt: (placeholder: string) => `What the session is asked. ${placeholder} is filled in.`,
 		needsPlaceholder: (placeholder: string) => `It must say ${placeholder} where the number goes.`,
+		promptTooLong: (max: number) => `Use at most ${formatNumber(max)} characters.`,
 		save: "Save",
 		notHere: "You can't see this repository: that needs Use of the session's machine.",
 		unreachable: "This session's machine can't be reached.",
