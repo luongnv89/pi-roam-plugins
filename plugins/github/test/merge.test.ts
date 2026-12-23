@@ -2,7 +2,7 @@
 import "./own-repositories.ts";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -11,6 +11,7 @@ import { FORGES } from "../forge.ts";
 import { branchToDelete, isBranchName, mergePull } from "../merge.ts";
 import type { Run } from "../run.ts";
 
+let outer: string;
 let root: string;
 let clone: string;
 let head: string;
@@ -68,7 +69,7 @@ const run: Run = async (program, args) => {
 };
 
 /** The merged branch's newest commit on the site; `""`: it is gone. */
-const remoteTip = () => git(root, "ls-remote", "origin.git", "refs/heads/fix").split("\t")[0]!;
+const remoteTip = () => git(root, "ls-remote", join(root, "origin.git"), "refs/heads/fix").split("\t")[0]!;
 
 /** Someone else pushes a commit to the branch. */
 function moveOn(): void {
@@ -81,7 +82,11 @@ function moveOn(): void {
 }
 
 beforeEach(() => {
-	root = realpathSync(mkdtempSync(join(tmpdir(), "github-merge-")));
+	// Inside another repository, as when the temporary folder is in one: there git takes a relative path from its top.
+	outer = realpathSync(mkdtempSync(join(tmpdir(), "github-merge-")));
+	git(outer, "init");
+	root = join(outer, "root");
+	mkdirSync(root);
 	clone = join(root, "clone");
 	git(root, "init", "--bare", "-b", "main", "origin.git");
 	git(root, "clone", "origin.git", "clone");
@@ -105,7 +110,7 @@ beforeEach(() => {
 	};
 	pull = { headRefName: "fix", baseRefName: "main", isCrossRepository: false };
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => rmSync(outer, { recursive: true, force: true }));
 
 const merge = (after: "delete" | "keep" = "delete", at = head) =>
 	mergePull({ forge: FORGES.github, number: 1, head: at, after }, run, context);
